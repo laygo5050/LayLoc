@@ -1,0 +1,5 @@
+fastapi>=0.115.0
+uvicorn>=0.34.0
+pydantic>=2.10.0
+# Optional for live physical iOS USB/Wi-Fi developer simulation:
+# pymobiledevice3>=4.0.0

@@ -1,0 +1,10 @@
+# 研发进度日志 (PROGRESS.md)
+
+| 阶段 | 任务项 | 当前状态 | 关键产出与验证证据 |
+| :--- | :--- | :---: | :--- |
+| **Phase 1** | 工作区初始化、克隆 `Reukix/Reloc` 全历史与 Issues 分析 | **已完成** | `reference/Reloc` (14 commits, 8 tags)、`RESEARCH.md`、`PLAN.md`、`BLOCKERS.md`、`LICENSE` |
+| **Phase 2** | 核心协议 PoC 与官方开发者伴侣桥接（`ProtocolPoC` + `LayLocBridge`） | **待开始** | — |
+| **Phase 3** | 模块化 iOS 核心工程（`Protocol` / `LocationEngine` / `Map` / `Route` / `Storage` / `Diagnostics` / `Security` / `App`） | **待开始** | — |
+| **Phase 4** | SwiftUI 现代化 5 页界面与双语/图标资源 | **待开始** | — |
+| **Phase 5** | Xcode 工程生成、XCTest/XCUITest 测试集、静态审计、CI/CD 脚本 | **待开始** | — |
+| **Phase 6** | 回归测试、问题修复、UI 预览、`release/` 打包与文档闭环 | **待开始** | — |

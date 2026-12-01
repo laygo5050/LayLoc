@@ -1,0 +1,39 @@
+# Reference upstream repositories
+reference/
+
+# Build & Xcode artifacts
+build/
+DerivedData/
+*.ipa
+*.xcarchive
+*.app
+*.dSYM.zip
+*.dSYM
+
+# Sensitive MFi / signing credentials (NEVER commit)
+*.p7b
+*.pk8
+*.pem
+*.key
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+
+# macOS / Xcode user state
+.DS_Store
+xcuserdata/
+*.xcuserstate
+*.moved-aside
+
+# Python / Verification caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Environment files
+.env
+.env.*

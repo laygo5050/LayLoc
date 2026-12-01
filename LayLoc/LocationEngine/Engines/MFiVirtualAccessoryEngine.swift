@@ -4,6 +4,27 @@
 
 import Foundation
 
+private final class ThreadSafeTargetBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: SimulatedTargetLocation
+
+    init(_ initial: SimulatedTargetLocation) {
+        self.value = initial
+    }
+
+    func get() -> SimulatedTargetLocation {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+
+    func set(_ next: SimulatedTargetLocation) {
+        lock.lock()
+        value = next
+        lock.unlock()
+    }
+}
+
 /// CoreAccessories + iAP2 + MFi-v3 + NMEA-0183 virtual accessory engine.
 /// Strictly requires user-imported authorized Apple MFi-v3 credentials in Keychain.
 @MainActor
@@ -31,9 +52,7 @@ public final class MFiVirtualAccessoryEngine: LocationSimulationEngine {
     private var transport: LLVirtualAccessoryTransport?
     private var link: IAP2LinkSession?
     private var streamTask: Task<Void, Never>?
-    private let targetLock = NSLock()
-    private var liveTarget = SimulatedTargetLocation(latitude: 31.2304, longitude: 121.4737)
-    private var fallbackReal: SimulatedTargetLocation?
+    private nonisolated let targetBox = ThreadSafeTargetBox(SimulatedTargetLocation(latitude: 31.2304, longitude: 121.4737))
 
     public init(credentialProvider: MFiCredentialProvider) {
         self.credentialProvider = credentialProvider
@@ -102,10 +121,6 @@ public final class MFiVirtualAccessoryEngine: LocationSimulationEngine {
 
     public func stopAndRestore(fallbackRealLocation: SimulatedTargetLocation?) async {
         state = .stopping
-        targetLock.lock()
-        fallbackReal = fallbackRealLocation
-        targetLock.unlock()
-
         streamTask?.cancel()
         streamTask = nil
 
@@ -154,16 +169,12 @@ public final class MFiVirtualAccessoryEngine: LocationSimulationEngine {
         )
     }
 
-    private func setLiveTarget(_ target: SimulatedTargetLocation) {
-        targetLock.lock()
-        liveTarget = target
-        targetLock.unlock()
+    private nonisolated func setLiveTarget(_ target: SimulatedTargetLocation) {
+        targetBox.set(target)
     }
 
     private nonisolated func getLiveTarget() -> SimulatedTargetLocation {
-        targetLock.lock()
-        defer { targetLock.unlock() }
-        return liveTarget
+        targetBox.get()
     }
 
     private nonisolated func runSessionLoop(link: IAP2LinkSession, signer: LLMFiSigner) async {

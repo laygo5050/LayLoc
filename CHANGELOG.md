@@ -9,7 +9,10 @@
 - 明确记录 Windows 开发机、无真机连接与 MFi-v3 凭据缺失三项客观阻塞条件于 [BLOCKERS.md](./BLOCKERS.md)。
 - 继承并遵守 `AGPL-3.0-only` 开源许可证，创建 [LICENSE](./LICENSE) 与 [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md)。
 
-### Phase 2 - 可行性验证 PoC 与伴侣桥接
+### Phase 3 - 模块化 iOS 核心工程
+- 实现 `LayLoc/Protocol`（ObjC DER/PKCS#7/PKCS#8、ECDSA P-256 签名、`LLIAP2Wire`、`LLStreamSocket`、`LLVirtualAccessoryTransport` 与 Swift `IAP2LinkSession`、`NMEA0183Generator`、`DeveloperBridgeClient`）。
+- 实现 `LayLoc/LocationEngine` 可替换多引擎架构（`DeveloperHostBridgeEngine`、`CoreLocationGPXEngine`、`MFiVirtualAccessoryEngine`、`ExternalMFiMonitorEngine`）、`CoreLocationObserver`、`BackgroundSessionManager` 与 `LocationEngineCoordinator`。
+- 实现 `LayLoc/Map`、`LayLoc/Route`、`LayLoc/Storage`、`LayLoc/Diagnostics`、`LayLoc/Security` 与 `LayLoc/App`。
 - 实现可运行协议 PoC（`Tools/ProtocolPoC/layloc_poc`）：iAP2 帧编解码与状态机对等端、MFi-v3 DER/PKCS#7/PKCS#8 ECDSA P-256 签名验签、NMEA-0183 + EGM96、中国大陆多边形 GCJ-02/WGS-84、GPX 1.0/1.1、轨迹回放、360° 摇杆运动学、备份与日志脱敏。
 - 实现官方开发者伴侣桥接服务（`Tools/LayLocBridge`）：本地 FastAPI + WebSocket，带随机 Bearer Token 鉴权，支持 `pymobiledevice3` DVT、`xcrun simctl` 与诚实标注 `device_attached: false` 的 dry-run 验证后端。
 - 完成 [ARCHITECTURE.md](./ARCHITECTURE.md) 架构设计文档，`Tests/WindowsVerification` 13 项自动化测试全部通过。

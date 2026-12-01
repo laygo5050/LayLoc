@@ -1,0 +1,60 @@
+# 自动化测试与静态检查报告 (TEST_REPORT.md)
+
+> **报告诚实声明**：本报告严格区分 **在 Windows 11 宿主上实际执行并观察到的测试结果** 与 **已编写就绪但因缺少 macOS/Xcode/物理真机而尚未执行的 Xcode/真机测试**。绝不用 Mock 数据冒充真机测试结果。
+
+---
+
+## 1. Windows 11 实际执行通过的自动化测试 (`pytest -v Tests/WindowsVerification`)
+
+- **执行环境**：Windows 11 (`10.0.26300.0`) · Python `3.14.5` · `pytest 9.1.1`
+- **最新运行结果**：将在 Phase 6 全部文件定稿后由 `Build/verify_windows.ps1` 完整重新执行并固化到 `release/reports/pytest_report.txt` 与 `release/reports/audit_report.json`。
+
+### 覆盖矩阵（14 项实测用例）
+
+| 测试文件 | 用例名 | 验证内容 | 状态 |
+| :--- | :--- | :--- | :---: |
+| `test_protocol_poc.py` | `test_iap2_packet_roundtrip_and_checksum_validation` | `FF 5A` 帧编解码、头部/负载二补码校验和篡改拒绝 | PASSED |
+| `test_protocol_poc.py` | `test_iap2_message_assembler_handles_fragmentation_and_coalescing` | `40 40` 控制消息拆包与粘包重组 | PASSED |
+| `test_protocol_poc.py` | `test_mfi_signer_pkcs7_pkcs8_and_ecdsa_p256` | PKCS#7 提取、PKCS#8 P-256 验签、错钥拒绝、64B `r\|\|s` 签名 | PASSED |
+| `test_protocol_poc.py` | `test_full_loopback_iap2_mfi_nmea_session` | `FF 55 02 00 EE 10` → SYN → `0xAA00..0xAA05` → `0x1D00..0x1D02` → `0xFFFA` → `0xFFFB` → `RST` 完整状态机 | PASSED |
+| `test_protocol_poc.py` | `test_loopback_peer_rejects_bad_signature_with_0xAA04` | 错误签名触发 `0xAA04 AuthenticationFailed` | PASSED |
+| `test_protocol_poc.py` | `test_nmea_sentences_and_void_restoration` | `$GPGGA`/`$GPRMC` XOR 校验、EGM96、Void 恢复报文 | PASSED |
+| `test_geo_route_storage.py` | `test_gcj02_wgs84_mainland_vs_exclusions_and_overseas` | 中国大陆互转精度 `< 0.05m`；香港/澳门/台北/东京/旧金山零偏移 | PASSED |
+| `test_geo_route_storage.py` | `test_geodesic_haversine_and_bearing` | Haversine 测距、方位角、折线长度 | PASSED |
+| `test_geo_route_storage.py` | `test_gpx_export_and_parse_roundtrip` | GPX 1.1 导出与解析往返一致性 | PASSED |
+| `test_geo_route_storage.py` | `test_trajectory_once_loop_roundtrip_pause_cancel_and_determinism` | 单次/循环/往返、暂停冻结、取消、ETA 与确定性回放 | PASSED |
+| `test_geo_route_storage.py` | `test_joystick_360_kinematics_and_distance` | 360° 矢量推进、速度调节、暂停、停止与累计里程 | PASSED |
+| `test_geo_route_storage.py` | `test_backup_dedupe_and_log_redaction` | JSON 备份去重合并与 PEM/Token 日志自动脱敏 | PASSED |
+| `test_companion_bridge.py` | `test_bridge_auth_and_location_lifecycle` | FastAPI 401 鉴权、422 越界拦截、`device_attached=false` 诚实标注、GPX 端点与 WebSocket 流 | PASSED |
+| `test_static_project_audit.py` | `test_full_ios_project_static_audit_passes` | 67 个 iOS 文件括号平衡、Swift 显式导入、`pbxproj` 注册、`Info.plist`、138 组中英 Key 100% 一致性及隐私安全扫描 | PASSED |
+
+---
+
+## 2. 研发过程中实际发现并修复的缺陷记录（闭环台账）
+
+1. **缺陷 #1：Bad-signature 测试夹具误用了两份不同密钥的证书**
+   - **现象**：Phase 2 首次运行 `pytest` 时，`test_loopback_peer_rejects_bad_signature_with_0xAA04` 在 `MFiSignerPoC.from_der` 抛出 `Private key must match exactly one non-CA P-256 leaf certificate`。
+   - **根因**：测试构造错误签名器时分别两次调用了 `generate_ephemeral_test_credentials()`，导致 `wrong_p7b` 与 `wrong_pk8` 不配对。
+   - **修复与验证**：改为单次解包 `wrong_p7b, wrong_pk8 = generate_ephemeral_test_credentials()` 后复测，13/13 全部通过。
+2. **缺陷 #2：Windows 文件系统大小写不敏感导致 `.gitignore` 误忽略 `Build/` 目录**
+   - **现象**：Phase 4 提交 `Build/generate_assets.py` 时，Git 提示 `Build` 被 `.gitignore` 中的 `build/` 规则忽略。
+   - **根因**：Windows NTFS 路径不区分大小写，`build/` 匹配了脚本目录 `Build/`。
+   - **修复与验证**：将 `.gitignore` 的构建产物忽略路径修改为 `build-output/`，并同步更新 `Build/build_ios.sh` 与 CI 配置，验证 `Build/` 全部文件正常纳入版本控制。
+3. **缺陷 #3：静态审计对 Swift Raw String (`#"..."#`) 产生括号误报**
+   - **现象**：Phase 5 初次运行 `audit_project.py` 时，对 `LayLoc/Route/GPXCodec.swift` 报告了 5 条不匹配括号误报。
+   - **根因**：`check_balanced_delimiters` 未识别 Swift `#"..."#` 原始字符串边界，导致 XML 内部引号翻转了字符串状态。
+   - **修复与验证**：为 `audit_project.py` 实现完整的 `raw_hashes` 计数状态机，复测 0 误报。
+4. **缺陷 #4：Swift 多文件使用 `ObservableObject` / `@Published` 或 `CLLocationCoordinate2D` 时缺少显式模块导入**
+   - **现象**：静态 import 审计发现 `StructuredLogger.swift`、`BackgroundSessionManager.swift`、`CoreLocationObserver.swift`、`MapSearchService.swift`、`JoystickController.swift`、`PermissionManager.swift`、`FavoritesRepository.swift`、`HistoryRepository.swift` 等 8 个文件未导入 `Combine`，另有 6 个文件缺少显式 `CoreLocation` / `UIKit` / `SwiftUI` 导入。
+   - **修复与验证**：全部补全显式 `import` 并将其固化为 `audit_project.py` 强制门禁规则，确保后续变更不会回退。
+
+---
+
+## 3. 已编写但尚未在 macOS / 真机执行的高级测试（Pending Execution）
+
+以下测试源码均已完整写入工程并注册至 `LayLoc.xcodeproj`，受限于本机无 macOS/Xcode、无连接 iPhone 及无 MFi-v3 凭据，**当前状态为 Pending**：
+- `Tests/LayLocUnitTests/`（`CoordinateAndGeodesicTests`, `ProtocolAndNMEATests`, `RouteStorageSecurityTests`）
+- `Tests/LayLocIntegrationTests/LocationEngineLifecycleTests.swift`（多引擎切换、状态机、后台快照、MFi 缺失结构化错误、弱引用内存泄漏检测）
+- `Tests/LayLocPerformanceTests/LayLocPerformanceTests.swift`（500 次 GCJ-02/WGS-84 + NMEA 合成吞吐基准）
+- `Tests/LayLocUITests/LayLocUITests.swift`（5 Tab 自动化遍历与主操作按钮存在性检查）
+- 真机专项场景（首次授权/拒绝授权/权限动态变更、真机 CoreLocation 误差实测、锁屏/前后台切换、低电量模式、真实定位恢复）：见 [Docs/DEVICE_TEST_PLAYBOOK.md](./Docs/DEVICE_TEST_PLAYBOOK.md)。

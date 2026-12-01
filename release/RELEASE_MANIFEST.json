@@ -1,0 +1,79 @@
+{
+  "project": "LayLoc",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "final_device_acceptance_passed": false,
+  "acceptance_status": "Pending macOS Compilation & Physical Device Verification",
+  "deliverables": [
+    {
+      "path": "ACCEPTANCE_STATUS.md",
+      "size_bytes": 1816,
+      "sha256": "e5a9fee869e1c7caf82ed4596b543130b829ec93d83c7077d5f69b0de02aec51"
+    },
+    {
+      "path": "LayLoc-source-v1.0.0.zip",
+      "size_bytes": 201001,
+      "sha256": "4e440a0110239d9616b84822656bdfd09ce15c75443ec2ef1577a9d05b13cff1"
+    },
+    {
+      "path": "LayLocBridge-v1.0.0.zip",
+      "size_bytes": 40036,
+      "sha256": "14532bca8dfe2c9c409b216c81fbbeda3a5fcd5f766e83930089a451c04f1056"
+    },
+    {
+      "path": "reports/audit_report.json",
+      "size_bytes": 175,
+      "sha256": "da06b30de65ad0e67f404d9d039762f1a333403a03001be01300e77f7336a12e"
+    },
+    {
+      "path": "reports/BLOCKERS.md",
+      "size_bytes": 4699,
+      "sha256": "5dafb893b90c43e3ecf36970c9b4516cc1a3eb5faa647d10fd0baa14031bba6d"
+    },
+    {
+      "path": "reports/pytest_report.txt",
+      "size_bytes": 5808,
+      "sha256": "1c3cc46d3cbcb8297cdff492f50d4b5661bd4f5fe50bd7db29fb6906a456b310"
+    },
+    {
+      "path": "reports/SECURITY.md",
+      "size_bytes": 2233,
+      "sha256": "ca30609c342fac7799a4deaadc771a9e428ec77c64c227a6694d43b69a31dabb"
+    },
+    {
+      "path": "reports/TEST_REPORT.md",
+      "size_bytes": 6542,
+      "sha256": "482beecb304d1697a7aeb5a03dc95666efcfbb8f93498d954e1fbe341f96e7be"
+    },
+    {
+      "path": "ui_previews/01_location_home_dark.png",
+      "size_bytes": 39812,
+      "sha256": "585473098053d1b77595f17f577bb8e9d45c72a4e5692bd611fa7525a94b116f"
+    },
+    {
+      "path": "ui_previews/01_location_home_light.png",
+      "size_bytes": 38855,
+      "sha256": "8fa7a6a75cc5365f7931126a8a482be02df0b83e969d56d5d7bcc0618af74513"
+    },
+    {
+      "path": "ui_previews/02_trajectory_light.png",
+      "size_bytes": 39098,
+      "sha256": "54c8ac157ec6fc2bf1b6e45b17c660eadeee7fd20dd76147dbe868661fbeba04"
+    },
+    {
+      "path": "ui_previews/03_favorites_light.png",
+      "size_bytes": 39259,
+      "sha256": "922e3db12697c77177946bf104ed030c08692bd11aeb2b17f409635f54c97ce7"
+    },
+    {
+      "path": "ui_previews/04_diagnostics_dark.png",
+      "size_bytes": 36917,
+      "sha256": "89803b56961572e6300b802547d8680aa66fd77d37e6610db5e8cc9ae06d50ae"
+    },
+    {
+      "path": "ui_previews/05_settings_light.png",
+      "size_bytes": 38882,
+      "sha256": "6ebb7e6f6c31891f8712f23abeb53d3fcd546f5c1167c9ac0db5471cbede476b"
+    }
+  ]
+}

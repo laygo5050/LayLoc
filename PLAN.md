@@ -20,9 +20,9 @@
 
 | 阶段 | 内容 | 验收门禁 | 状态 |
 | :--- | :--- | :--- | :--- |
-| **Phase 1** | 完整克隆并研究 `Reukix/Reloc` 全版本源码、Git 历史与 Issues；完成 `RESEARCH.md`、`PLAN.md`、`BLOCKERS.md` | 研究结论有代码行级证据与 Git 提交记录支撑 | 进行中 → 即将完成 |
-| **Phase 2** | 构建可执行协议 PoC（iAP2 + MFi-v3 + NMEA-0183 + Geo + GPX/轨迹/摇杆）与开发者伴侣桥接 `LayLocBridge` 并通过 `pytest` | Windows 实测全部单元测试/集成测试通过 | 待执行 |
-| **Phase 3** | 开发模块化原生 iOS 核心（`Protocol` / `LocationEngine` / `Map` / `Route` / `Storage` / `Diagnostics` / `Security` / `App`） | 全部模块接口对齐、零占位空壳 | 待执行 |
-| **Phase 4** | 重新设计并实现 5 大 SwiftUI 页面及中英本地化/图标资源 | UI 完整、无障碍与双语 key 100% 对齐 | 待执行 |
-| **Phase 5** | 构建 `project.yml`、确定性 `.xcodeproj` 生成器、XCTest/XCUITest 全量测试、静态审计器、macOS 构建脚本与 GitHub Actions CI | `plistlib` 解析通过、静态审计 0 错误 | 待执行 |
-| **Phase 6** | 回归测试、修复闭环、生成 UI 预览、打包 `release/` 交付物、完整收尾文档 | 所有可在本机执行的测试 100% 通过；阻塞项诚实标注 | 待执行 |
+| **Phase 1** | 完整克隆并研究 `Reukix/Reloc` 全版本源码、Git 历史与 Issues；完成 `RESEARCH.md`、`PLAN.md`、`BLOCKERS.md` | 研究结论有代码行级证据与 Git 提交记录支撑 | 已完成 |
+| **Phase 2** | 构建可执行协议 PoC（iAP2 + MFi-v3 + NMEA-0183 + Geo + GPX/轨迹/摇杆）与开发者伴侣桥接 `LayLocBridge` 并通过 `pytest` | Windows 实测全部单元测试/集成测试通过 | 已完成 |
+| **Phase 3** | 开发模块化原生 iOS 核心（`Protocol` / `LocationEngine` / `Map` / `Route` / `Storage` / `Diagnostics` / `Security` / `App`） | 全部模块接口对齐、零占位空壳 | 已完成 |
+| **Phase 4** | 重新设计并实现 5 大 SwiftUI 页面及中英本地化/图标资源 | UI 完整、无障碍与双语 key 100% 对齐 | 已完成 |
+| **Phase 5** | 构建 `project.yml`、确定性 `.xcodeproj` 生成器、XCTest/XCUITest 全量测试、静态审计器、macOS 构建脚本与 GitHub Actions CI | `plistlib` 解析通过、静态审计 0 错误 | 已完成 |
+| **Phase 6** | 回归测试、修复闭环、生成 UI 预览、打包 `release/` 交付物、完整收尾文档 | 所有可在本机执行的测试 100% 通过；阻塞项诚实标注 | 已完成（真机验收受阻塞标注） |

@@ -9,6 +9,11 @@
 - 明确记录 Windows 开发机、无真机连接与 MFi-v3 凭据缺失三项客观阻塞条件于 [BLOCKERS.md](./BLOCKERS.md)。
 - 继承并遵守 `AGPL-3.0-only` 开源许可证，创建 [LICENSE](./LICENSE) 与 [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md)。
 
+### Phase 6 - 回归验证、文档完备与 Release 打包
+- 完成 `BUILD.md`、`SECURITY.md`、`TEST_REPORT.md`、`README.md` 及 `Docs/` 全部 4 份维护与真机操作文档。
+- 新增 `Build/generate_ui_previews.py`（诚实标注设计预览）与 `Build/package_release.py`（自动生成源码包、桥接包、`ACCEPTANCE_STATUS.md`、`RELEASE_MANIFEST.json` 与 `SHA256SUMS.txt`）。
+- 完成所有文件定稿后的全量 `Build/verify_windows.ps1` 回归验证，14 项 `pytest` 用例与 67 文件静态审计全部通过。
+
 ### Phase 5 - Xcode 工程、自动化测试与 CI/CD
 - 创建 `project.yml` 与确定性工程生成器 `Build/generate_xcodeproj.py`，生成完整 `LayLoc.xcodeproj`（App + `LayLocUnitTests` + `LayLocUITests`）。
 - 编写覆盖坐标变换、iAP2/NMEA、GPX/轨迹/摇杆、存储/备份/脱敏、多引擎生命周期/内存泄漏、性能吞吐及 5 页 UI 自动化的 `XCTest`/`XCUITest` 测试套件。

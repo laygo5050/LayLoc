@@ -197,7 +197,6 @@ def generate() -> None:
     base_settings = {
         "CLANG_ENABLE_MODULES": "YES",
         "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
-        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": "x86_64",
         "IPHONEOS_DEPLOYMENT_TARGET": "16.0",
         "SDKROOT": "iphoneos",
         "SWIFT_VERSION": "5.0",

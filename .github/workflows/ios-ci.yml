@@ -24,7 +24,7 @@ jobs:
           python -m pytest -v Tests/WindowsVerification
 
   macos-xcode-build-and-test:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -59,7 +59,7 @@ jobs:
           echo "Selected Simulator UDID: $UDID"
           if [ -z "$UDID" ]; then echo "No iPhone simulator found"; exit 1; fi
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-      - name: Build Debug & Run Unit/Integration/Performance Tests
+      - name: Build Debug & Run Unit, Integration, Performance, and UI Tests
         run: |
           set -o pipefail
           xcodebuild test \
@@ -68,6 +68,7 @@ jobs:
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build-output/DerivedData \
             -only-testing:LayLocUnitTests \
+            -only-testing:LayLocUITests \
             | tee build-output/logs/xcodebuild_test.log
       - name: Build Release iphoneos (Unsigned) & Package IPA
         run: |
@@ -84,6 +85,20 @@ jobs:
           ditto build-output/DerivedData/Build/Products/Release-iphoneos/LayLoc.app build-output/Payload/LayLoc.app
           (cd build-output && zip -qr ../release/LayLoc-unsigned.ipa Payload)
           shasum -a 256 release/LayLoc-unsigned.ipa | tee release/LayLoc-unsigned.ipa.sha256
+      - name: Surface Failure Annotations
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          lines = []
+          for p in sorted(pathlib.Path("build-output/logs").glob("*.log")):
+              for line in p.read_text(errors="replace").splitlines():
+                  if re.search(r"(: error:|XCTAssert|\*\* TEST FAILED \*\*|\*\* BUILD FAILED \*\*|failed \(\d)", line):
+                      lines.append(f"{p.name}: {line.strip()}")
+          for entry in lines[:25]:
+              safe = entry.replace("%", "%25").replace("\r", "").replace("\n", " ")
+              print(f"::error::{safe}")
+          PY
       - name: Upload Build Logs
         if: always()
         uses: actions/upload-artifact@v4

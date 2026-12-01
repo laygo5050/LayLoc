@@ -137,8 +137,8 @@ public final class LocationEngineCoordinator: ObservableObject {
         joystickController.reset(to: next)
 
         if engineState.isRunning {
-            Task {
-                try? await activeEngine?.update(target: next)
+            Task { [weak self] in
+                try? await self?.activeEngine?.update(target: next)
             }
         }
         refreshDiagnosticSnapshot()

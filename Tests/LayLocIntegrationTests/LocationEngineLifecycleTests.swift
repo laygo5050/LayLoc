@@ -20,46 +20,48 @@ final class LocationEngineLifecycleTests: XCTestCase {
         let mfi = MFiVirtualAccessoryEngine(credentialProvider: MFiCredentialProvider(vault: InMemoryTestVault()))
         let registry = LocationEngineRegistry(engines: [gpx, mfi])
 
-        var coordinator: LocationEngineCoordinator? = LocationEngineCoordinator(
-            registry: registry,
-            observer: observer,
-            backgroundManager: bg,
-            permissionManager: permission,
-            logger: logger,
-            historyRepository: history
-        )
-        weak var weakCoord = coordinator
+        weak var weakCoord: LocationEngineCoordinator?
+        do {
+            let coord = LocationEngineCoordinator(
+                registry: registry,
+                observer: observer,
+                backgroundManager: bg,
+                permissionManager: permission,
+                logger: logger,
+                historyRepository: history
+            )
+            weakCoord = coord
 
-        let coord = try XCTUnwrap(coordinator)
-        coord.selectedEngineKind = .coreLocationGPX
-        await coord.startFixedSimulation()
-        XCTAssertTrue(coord.engineState.isRunning)
+            coord.selectedEngineKind = .coreLocationGPX
+            await coord.startFixedSimulation()
+            XCTAssertTrue(coord.engineState.isRunning)
 
-        // Rapidly switch targets
-        coord.setTargetCoordinate(latitude: 31.235, longitude: 121.480)
-        coord.setTargetCoordinate(latitude: 35.6762, longitude: 139.6503)
+            // Rapidly switch targets
+            coord.setTargetCoordinate(latitude: 31.235, longitude: 121.480)
+            coord.setTargetCoordinate(latitude: 35.6762, longitude: 139.6503)
 
-        // Simulate background -> active lifecycle
-        coord.handleScenePhaseChanged(.background)
-        XCTAssertNotNil(bg.interruptedSnapshot)
-        coord.handleScenePhaseChanged(.active)
+            // Simulate background -> active lifecycle
+            coord.handleScenePhaseChanged(.background)
+            XCTAssertNotNil(bg.interruptedSnapshot)
+            coord.handleScenePhaseChanged(.active)
 
-        // Stop & restore
-        await coord.stopAndRestoreRealLocation()
-        XCTAssertEqual(coord.engineState, .idle)
-        XCTAssertNil(bg.interruptedSnapshot)
+            // Stop & restore
+            await coord.stopAndRestoreRealLocation()
+            XCTAssertEqual(coord.engineState, .idle)
+            XCTAssertNil(bg.interruptedSnapshot)
 
-        // Missing MFi credentials must fail cleanly with LL-MFI-001
-        coord.selectedEngineKind = .mfiVirtualAccessory
-        await coord.startFixedSimulation()
-        if case .failed(let err) = coord.engineState {
-            XCTAssertEqual(err.code, "LL-MFI-001")
-        } else {
-            XCTFail("Expected structured missingMFiCredentials error")
+            // Missing MFi credentials must fail cleanly with LL-MFI-001
+            coord.selectedEngineKind = .mfiVirtualAccessory
+            await coord.startFixedSimulation()
+            if case .failed(let err) = coord.engineState {
+                XCTAssertEqual(err.code, "LL-MFI-001")
+            } else {
+                XCTFail("Expected structured missingMFiCredentials error")
+            }
         }
 
-        // Verify no retain cycles / memory leaks
-        coordinator = nil
+        // Verify no retain cycles / memory leaks once scoped reference exits
+        await Task.yield()
         XCTAssertNil(weakCoord)
     }
 }

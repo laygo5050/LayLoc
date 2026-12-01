@@ -9,6 +9,11 @@
 - 明确记录 Windows 开发机、无真机连接与 MFi-v3 凭据缺失三项客观阻塞条件于 [BLOCKERS.md](./BLOCKERS.md)。
 - 继承并遵守 `AGPL-3.0-only` 开源许可证，创建 [LICENSE](./LICENSE) 与 [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md)。
 
+### Phase 4 - SwiftUI 现代化界面与资源
+- 实现响应式 `RootNavigationView`（iPhone 5 Tab + iPad `NavigationSplitView` 侧边栏）与 `DesignSystem`。
+- 完成 5 大核心页面：`LocationHomeView`、`TrajectoryView`、`FavoritesView`、`DiagnosticsView`、`SettingsView` 及摇杆/手绘/坐标/收藏/文档选择辅助视图。
+- 完成 `Info.plist`、生成 `AppIcon.png`（1024×1024）与全量中英双语 `Localizable.strings`。
+
 ### Phase 3 - 模块化 iOS 核心工程
 - 实现 `LayLoc/Protocol`（ObjC DER/PKCS#7/PKCS#8、ECDSA P-256 签名、`LLIAP2Wire`、`LLStreamSocket`、`LLVirtualAccessoryTransport` 与 Swift `IAP2LinkSession`、`NMEA0183Generator`、`DeveloperBridgeClient`）。
 - 实现 `LayLoc/LocationEngine` 可替换多引擎架构（`DeveloperHostBridgeEngine`、`CoreLocationGPXEngine`、`MFiVirtualAccessoryEngine`、`ExternalMFiMonitorEngine`）、`CoreLocationObserver`、`BackgroundSessionManager` 与 `LocationEngineCoordinator`。

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="LayLoc" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Demo Campus QA Loop</name>
+    <trkseg>
+      <trkpt lat="31.2304000" lon="121.4737000"><ele>12.0</ele><name>Gate A</name></trkpt>
+      <trkpt lat="31.2320000" lon="121.4758000"><ele>13.0</ele><name>North Walk</name></trkpt>
+      <trkpt lat="31.2312000" lon="121.4782000"><ele>14.0</ele><name>East Corner</name></trkpt>
+      <trkpt lat="31.2294000" lon="121.4761000"><ele>12.5</ele><name>South Plaza</name></trkpt>
+      <trkpt lat="31.2304000" lon="121.4737000"><ele>12.0</ele><name>Gate A</name></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "LayLoc";
+"NSLocationWhenInUseUsageDescription" = "LayLoc 使用定位权限以对比模拟坐标与 CoreLocation 实测定位状态。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "LayLoc 使用定位权限以持续观测实测位置并维持合规的后台定位测试会话。";

@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "LayLoc";
+"NSLocationWhenInUseUsageDescription" = "LayLoc uses location access to display device coordinates and verify simulation status.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "LayLoc uses location access to compare simulated coordinates with real CoreLocation telemetry and maintain iOS-compliant background sessions.";

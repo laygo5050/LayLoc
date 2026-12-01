@@ -4,17 +4,10 @@
 
 ---
 
-## 阻塞项 1：当前主力开发机为 Windows 11，缺少 macOS 与 Xcode 编译工具链
+## 已解除项目 1：macOS 与 Xcode 编译及 iOS Simulator 自动化测试（已通过 GitHub Actions 云端解除）
 
-- **实测依据**：在本机（`Microsoft Windows NT 10.0.26300.0`）检查 `swift`、`swiftc`、`xcodebuild`、`xcodegen`，均不存在；仅安装有 `git`、`python 3.14.5`、`node`、`ssh`。
-- **影响范围**：
-  - 无法在本地 Windows 主机直接编译生成 `arm64` iOS 二进制产物（`.app` / `.ipa`）。
-  - 无法在本地直接启动 iOS Simulator 并运行 `xcodebuild test`（`XCTest` / `XCUITest`）。
-- **已采取的自主工程对策**：
-  1. 已将所有底层协议（iAP2 帧编解码、ASN.1/DER、PKCS#7/PKCS#8 ECDSA P-256 签名验签、NMEA-0183 报文生成、GCJ-02/WGS-84 坐标纠偏、GPX 1.0/1.1 解析与轨迹回放、虚拟摇杆运动学、安全脱敏日志）以可执行 Python PoC 形式实现并在 Windows 上通过 `pytest` 实测验证。
-  2. 已编写完整静态审计工具 `Tools/LayLocAudit/audit_project.py`，对 Swift/ObjC 语法括号平衡、ObjC Bridging Header 一致性、`Info.plist` / `project.pbxproj` 格式、中英本地化 Key 100% 一致性及隐私安全规则进行自动化校验。
-  3. 已提供一键 macOS 构建脚本 `Build/build_ios.sh` 与 GitHub Actions `macos-15` CI 流水线（`.github/workflows/ios-ci.yml`），可在任意 macOS + Xcode 环境或 GitHub Actions Runner 中自动完成 Debug/Release 编译、`XCTest` 测试与未签名 IPA 打包。
-- **解除条件**：在本地 Mac 或授权的远程 macOS Runner / GitHub Actions 上执行 `Build/build_ios.sh`。
+- **解除依据**：通过 GitHub Actions [Run #46689654811](https://github.com/laygo5050/LayLoc/actions/runs/46689654811)（Commit `6133129`），在 `macos-15-intel` 环境完成了完整 `xcodegen generate`、Debug 编译、`LayLocUnitTests` + `LayLocUITests` 模拟器全量通过、Release `iphoneos` 真机包编译，并生成可下载的 `LayLoc-unsigned-ipa`（`828,406` bytes）。
+- **本地 Windows 限制保留说明**：本机仍为 Windows 11，本地不可直接跑 `xcodebuild`，但 CI 流水线已完全可用。
 
 ---
 

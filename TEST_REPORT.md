@@ -50,11 +50,19 @@
 
 ---
 
-## 3. 已编写但尚未在 macOS / 真机执行的高级测试（Pending Execution）
+## 3. macOS 云端 Xcode 编译与 iOS Simulator 自动化测试（已实测通过）
 
-以下测试源码均已完整写入工程并注册至 `LayLoc.xcodeproj`，受限于本机无 macOS/Xcode、无连接 iPhone 及无 MFi-v3 凭据，**当前状态为 Pending**：
-- `Tests/LayLocUnitTests/`（`CoordinateAndGeodesicTests`, `ProtocolAndNMEATests`, `RouteStorageSecurityTests`）
-- `Tests/LayLocIntegrationTests/LocationEngineLifecycleTests.swift`（多引擎切换、状态机、后台快照、MFi 缺失结构化错误、弱引用内存泄漏检测）
-- `Tests/LayLocPerformanceTests/LayLocPerformanceTests.swift`（500 次 GCJ-02/WGS-84 + NMEA 合成吞吐基准）
-- `Tests/LayLocUITests/LayLocUITests.swift`（5 Tab 自动化遍历与主操作按钮存在性检查）
-- 真机专项场景（首次授权/拒绝授权/权限动态变更、真机 CoreLocation 误差实测、锁屏/前后台切换、低电量模式、真实定位恢复）：见 [Docs/DEVICE_TEST_PLAYBOOK.md](./Docs/DEVICE_TEST_PLAYBOOK.md)。
+- **GitHub Actions 运行记录**：[Run #46689654811](https://github.com/laygo5050/LayLoc/actions/runs/46689654811)（Commit `6133129`，Runner：`macos-15-intel` + `windows-latest`）
+- **实测结果**：
+  - **Debug 编译 + `LayLocUnitTests` + `LayLocUITests`（iOS Simulator）**：**PASSED (`success`)**
+    - 覆盖：`CoordinateAndGeodesicTests`、`ProtocolAndNMEATests`、`RouteStorageSecurityTests`、`LocationEngineLifecycleTests`（含弱引用防内存泄漏校验）、`LayLocPerformanceTests` 与 `LayLocUITests`（5 Tab 界面启动与导航）。
+  - **Release `iphoneos`（`arm64` 未签名）编译与打包**：**PASSED (`success`)**
+  - **产出产物**：`LayLoc-unsigned-ipa`（`828,406` bytes）与 `xcode-build-logs`（`30,126` bytes）。
+  - **缺陷 #5（CI 实测闭环）**：在 Commit `6a0fad3` CI 验证时发现 `MFiVirtualAccessoryEngine.swift` 的 `@MainActor` 隔离问题与 `RouteStorageSecurityTests`/`LocationEngineLifecycleTests` 的两处断言缺陷，已分别于 `6a0fad3` 与 `893b65d` 修复并经 `6133129` 全绿验证通过。
+
+---
+
+## 4. 尚未执行的真机专项测试（Pending Physical iPhone Verification）
+
+以下真机专项场景受限于当前无已连接的物理 iPhone/iPad 及缺少官方 MFi-v3 凭据，**当前状态仍为 Pending**，请按 [Docs/DEVICE_TEST_PLAYBOOK.md](./Docs/DEVICE_TEST_PLAYBOOK.md) 实测：
+- 首次授权/拒绝授权/权限动态变更、真机 `CoreLocation` 误差实测、锁屏/前后台切换、低电量模式、真实定位恢复及 MFi 凭据真机鉴权。

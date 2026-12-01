@@ -25,7 +25,7 @@
 
 ## 当前交付与验收状态
 
-> **诚实说明**：本项目在 **Windows 11** 上完成了全部源码开发、Xcode 工程生成、可执行协议/桥接/静态审计测试（`pytest` 100% 通过）与文档打包；因本地缺少 macOS/Xcode、物理 iPhone/iPad 及 Apple 官方 MFi-v3 授权凭据，**当前整体状态为「未通过最终真机验收」**。详见 [BLOCKERS.md](./BLOCKERS.md) 与 [release/ACCEPTANCE_STATUS.md](./release/ACCEPTANCE_STATUS.md)。
+> **诚实说明**：本项目已在 **Windows 11** 完成全量协议/桥接/静态审计测试（`pytest` 14/14 通过），并在 **GitHub Actions (`macos-15-intel`, [Run #46689654811](https://github.com/laygo5050/LayLoc/actions/runs/46689654811))** 完成 Xcode Debug/Release 编译、`LayLocUnitTests` + `LayLocUITests` iOS 模拟器全量通过以及未签名 `LayLoc-unsigned.ipa`（`828,406` bytes）打包；因当前无已连接的物理 iPhone/iPad 及 Apple 官方 MFi-v3 授权凭据，**物理真机定位验收尚未执行（状态标注为 Pending）**。详见 [BLOCKERS.md](./BLOCKERS.md) 与 [release/ACCEPTANCE_STATUS.md](./release/ACCEPTANCE_STATUS.md)。
 
 ---
 

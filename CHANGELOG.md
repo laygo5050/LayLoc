@@ -1,6 +1,10 @@
 # 版本变更记录 (CHANGELOG.md)
 
-## [1.0.0-dev] - 2026-12-01
+## [1.0.0] - 2026-12-01
+
+### CI 验证与未签名 IPA 产出（GitHub Actions `Run #46689654811`）
+- 修复 `MFiVirtualAccessoryEngine` `@MainActor` 并发隔离、`RouteStorageSecurityTests` 暂停速度断言、`LocationEngineLifecycleTests` 弱引用释放范围以及 `Info.plist`/`PrivacyGuard` 局域网桥接支持。
+- 在 GitHub Actions `macos-15-intel` + `windows-latest` 全绿通过：`LayLocUnitTests` + `LayLocUITests` 模拟器测试通过，产出 `LayLoc-unsigned-ipa`（`828,406` bytes）与 `xcode-build-logs`。
 
 ### Phase 1 - 技术研究与立项
 - 初始化 LayLoc Git 仓库与安全 `.gitignore`（排除凭据与临时构建产物）。

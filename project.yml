@@ -49,6 +49,9 @@ targets:
       - sdk: MapKit.framework
       - sdk: CoreLocation.framework
       - sdk: AppIntents.framework
+    scheme:
+      testTargets:
+        - LayLocUnitTests
 
   LayLocUnitTests:
     type: bundle.unit-test
@@ -61,6 +64,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.layloc.ios.tests
         GENERATE_INFOPLIST_FILE: YES
+        SWIFT_OBJC_BRIDGING_HEADER: LayLoc/Protocol/ObjC/LayLoc-Bridging-Header.h
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/LayLoc.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LayLoc"
         BUNDLE_LOADER: "$(TEST_HOST)"
     dependencies:

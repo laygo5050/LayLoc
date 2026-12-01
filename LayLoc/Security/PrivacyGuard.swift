@@ -11,9 +11,24 @@ public enum PrivacyGuard {
             return false
         }
         if scheme == "http" || scheme == "ws" {
-            return host == "127.0.0.1" || host == "localhost" || host == "::1" || host.hasSuffix(".local")
+            return host == "127.0.0.1"
+                || host == "localhost"
+                || host == "::1"
+                || host.hasSuffix(".local")
+                || isPrivateLANIPv4(host)
         }
         return true
+    }
+
+    private static func isPrivateLANIPv4(_ host: String) -> Bool {
+        let parts = host.split(separator: ".").compactMap { Int($0) }
+        guard parts.count == 4, parts.allSatisfy({ (0...255).contains($0) }) else {
+            return false
+        }
+        if parts[0] == 10 { return true }
+        if parts[0] == 192 && parts[1] == 168 { return true }
+        if parts[0] == 172 && (16...31).contains(parts[1]) { return true }
+        return false
     }
 
     public static func redactSensitiveText(_ input: String) -> String {

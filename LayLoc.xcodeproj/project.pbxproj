@@ -564,6 +564,8 @@
 				<string>dev.layloc.ios.tests</string>
 				<key>PRODUCT_NAME</key>
 				<string>$(TARGET_NAME)</string>
+				<key>SWIFT_OBJC_BRIDGING_HEADER</key>
+				<string>LayLoc/Protocol/ObjC/LayLoc-Bridging-Header.h</string>
 				<key>TEST_HOST</key>
 				<string>$(BUILT_PRODUCTS_DIR)/LayLoc.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LayLoc</string>
 			</dict>
@@ -846,6 +848,8 @@
 				<string>dev.layloc.ios.tests</string>
 				<key>PRODUCT_NAME</key>
 				<string>$(TARGET_NAME)</string>
+				<key>SWIFT_OBJC_BRIDGING_HEADER</key>
+				<string>LayLoc/Protocol/ObjC/LayLoc-Bridging-Header.h</string>
 				<key>TEST_HOST</key>
 				<string>$(BUILT_PRODUCTS_DIR)/LayLoc.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LayLoc</string>
 			</dict>

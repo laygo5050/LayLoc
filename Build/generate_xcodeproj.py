@@ -231,6 +231,7 @@ def generate() -> None:
         "GENERATE_INFOPLIST_FILE": "YES",
         "PRODUCT_BUNDLE_IDENTIFIER": "dev.layloc.ios.tests",
         "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SWIFT_OBJC_BRIDGING_HEADER": "LayLoc/Protocol/ObjC/LayLoc-Bridging-Header.h",
         "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/LayLoc.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LayLoc",
     }
     unit_debug = oid("cfg:unit:Debug")

@@ -160,13 +160,13 @@ public final class MFiVirtualAccessoryEngine: LocationSimulationEngine {
         targetLock.unlock()
     }
 
-    private func getLiveTarget() -> SimulatedTargetLocation {
+    private nonisolated func getLiveTarget() -> SimulatedTargetLocation {
         targetLock.lock()
         defer { targetLock.unlock() }
         return liveTarget
     }
 
-    private func runSessionLoop(link: IAP2LinkSession, signer: LLMFiSigner) async {
+    private nonisolated func runSessionLoop(link: IAP2LinkSession, signer: LLMFiSigner) async {
         do {
             try link.handshake()
             await MainActor.run { self.communicationStatus = "iAP2 Link Ready (Handshaked)" }

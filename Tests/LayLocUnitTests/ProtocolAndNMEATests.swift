@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 LayLoc Contributors
+
+import XCTest
+@testable import LayLoc
+
+final class ProtocolAndNMEATests: XCTestCase {
+    func testIAP2PacketEncodeDecodeAndChecksumRejection() throws {
+        let pkt = LLIAP2Packet(
+            flags: LLIAP2LinkFlags.ACK.rawValue,
+            sequence: 19,
+            acknowledgement: 4,
+            session: 1,
+            payload: Data([0x40, 0x40, 0x00, 0x06, 0xAA, 0x00])
+        )
+        let encoded = pkt.encode()
+        let decoded = try LLIAP2Packet.decode(from: encoded)
+        XCTAssertEqual(decoded.sequence, 19)
+        XCTAssertEqual(decoded.acknowledgement, 4)
+
+        var corrupted = encoded
+        corrupted[corrupted.count - 1] ^= 0xFF
+        XCTAssertThrowsError(try LLIAP2Packet.decode(from: corrupted))
+    }
+
+    func testNMEASentencesAndVoidTeardown() throws {
+        let target = SimulatedTargetLocation(latitude: 31.2304, longitude: 121.4737, altitude: 18.0, speedKnots: 3.0, courseDegrees: 45.0)
+        let map = try NMEA0183Generator.locationSentences(for: target)
+        XCTAssertTrue(NMEA0183Generator.verifyChecksum(map[1] ?? ""))
+        XCTAssertTrue(NMEA0183Generator.verifyChecksum(map[2] ?? ""))
+
+        let voidMap = NMEA0183Generator.voidLocationSentences()
+        XCTAssertTrue((voidMap[1] ?? "").contains(",0,00,99.9,"))
+        XCTAssertTrue((voidMap[2] ?? "").contains(",V,,,,,"))
+        XCTAssertTrue(NMEA0183Generator.verifyChecksum(voidMap[1] ?? ""))
+        XCTAssertTrue(NMEA0183Generator.verifyChecksum(voidMap[2] ?? ""))
+    }
+}

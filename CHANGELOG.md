@@ -9,6 +9,12 @@
 - 明确记录 Windows 开发机、无真机连接与 MFi-v3 凭据缺失三项客观阻塞条件于 [BLOCKERS.md](./BLOCKERS.md)。
 - 继承并遵守 `AGPL-3.0-only` 开源许可证，创建 [LICENSE](./LICENSE) 与 [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md)。
 
+### Phase 5 - Xcode 工程、自动化测试与 CI/CD
+- 创建 `project.yml` 与确定性工程生成器 `Build/generate_xcodeproj.py`，生成完整 `LayLoc.xcodeproj`（App + `LayLocUnitTests` + `LayLocUITests`）。
+- 编写覆盖坐标变换、iAP2/NMEA、GPX/轨迹/摇杆、存储/备份/脱敏、多引擎生命周期/内存泄漏、性能吞吐及 5 页 UI 自动化的 `XCTest`/`XCUITest` 测试套件。
+- 升级 `Tools/LayLocAudit/audit_project.py` 并修复审查发现的 `Combine`/`CoreLocation`/`SwiftUI`/`UIKit` 隐式导入隐患；67 个 iOS 文件静态审计 0 错误通过。
+- 新增 macOS 一键构建脚本 `Build/build_ios.sh`、Windows 验证打包脚本 `Build/verify_windows.ps1` 与 GitHub Actions `ios-ci.yml`。
+
 ### Phase 4 - SwiftUI 现代化界面与资源
 - 实现响应式 `RootNavigationView`（iPhone 5 Tab + iPad `NavigationSplitView` 侧边栏）与 `DesignSystem`。
 - 完成 5 大核心页面：`LocationHomeView`、`TrajectoryView`、`FavoritesView`、`DiagnosticsView`、`SettingsView` 及摇杆/手绘/坐标/收藏/文档选择辅助视图。

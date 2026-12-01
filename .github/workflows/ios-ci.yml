@@ -1,0 +1,62 @@
+name: LayLoc iOS CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  windows-protocol-and-audit:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install verification dependencies
+        run: python -m pip install pytest fastapi httpx pydantic cryptography pillow
+      - name: Run static audit and protocol/bridge tests
+        run: |
+          python Build/generate_xcodeproj.py
+          python Tools/LayLocAudit/audit_project.py
+          python -m pytest -v Tests/WindowsVerification
+
+  macos-xcode-build-and-test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer || xcodebuild -version
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build Debug & Run Unit/Integration/Performance Tests
+        run: |
+          xcodebuild test \
+            -project LayLoc.xcodeproj \
+            -scheme LayLoc \
+            -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest' \
+            -only-testing:LayLocUnitTests
+      - name: Build Release iphoneos (Unsigned) & Package IPA
+        run: |
+          xcodebuild build \
+            -project LayLoc.xcodeproj \
+            -scheme LayLoc \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build-output/DerivedData \
+            CODE_SIGNING_ALLOWED=NO
+          mkdir -p build-output/Payload release
+          ditto build-output/DerivedData/Build/Products/Release-iphoneos/LayLoc.app build-output/Payload/LayLoc.app
+          (cd build-output && zip -qr ../release/LayLoc-unsigned.ipa Payload)
+          shasum -a 256 release/LayLoc-unsigned.ipa > release/LayLoc-unsigned.ipa.sha256
+      - name: Upload Unsigned IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LayLoc-unsigned-ipa
+          path: |
+            release/LayLoc-unsigned.ipa
+            release/LayLoc-unsigned.ipa.sha256

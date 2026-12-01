@@ -2,6 +2,7 @@
 // Copyright (C) 2026 LayLoc Contributors
 // Derived in part from Reukix/Reloc (AGPL-3.0)
 
+import Combine
 import CoreLocation
 import Foundation
 import UIKit

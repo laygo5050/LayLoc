@@ -2,6 +2,7 @@
 // Copyright (C) 2026 LayLoc Contributors
 
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 public struct DocumentImportSheet: UIViewControllerRepresentable {

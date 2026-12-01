@@ -6,5 +6,5 @@
 | **Phase 2** | 核心协议 PoC 与官方开发者伴侣桥接（`ProtocolPoC` + `LayLocBridge`） | **已完成** | `Tools/ProtocolPoC`、`Tools/LayLocBridge`、`ARCHITECTURE.md`；`pytest` 13/13 全部实测通过 |
 | **Phase 3** | 模块化 iOS 核心工程（`Protocol` / `LocationEngine` / `Map` / `Route` / `Storage` / `Diagnostics` / `Security` / `App`） | **已完成** | `LayLoc/` 8 大核心模块全部 Swift + ObjC 实现并完成可替换引擎装配 |
 | **Phase 4** | SwiftUI 现代化 5 页界面与双语/图标资源 | **已完成** | `LayLoc/UI/`（5 大页面 + 组件）与 `LayLoc/Resources/`（`Info.plist`, AppIcon, 中英双语, GPX 示例） |
-| **Phase 5** | Xcode 工程生成、XCTest/XCUITest 测试集、静态审计、CI/CD 脚本 | **进行中** | — |
-| **Phase 6** | 回归测试、问题修复、UI 预览、`release/` 打包与文档闭环 | **待开始** | — |
+| **Phase 5** | Xcode 工程生成、XCTest/XCUITest 测试集、静态审计、CI/CD 脚本 | **已完成** | `project.yml`、`LayLoc.xcodeproj`、6 组 XCTest/XCUITest、`audit_project.py` (67文件0错误)、`build_ios.sh`、`verify_windows.ps1`、`.github/workflows/ios-ci.yml` |
+| **Phase 6** | 回归测试、问题修复、UI 预览、`release/` 打包与文档闭环 | **进行中** | — |

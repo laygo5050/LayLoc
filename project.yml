@@ -1,0 +1,80 @@
+name: LayLoc
+options:
+  bundleIdPrefix: dev.layloc
+  developmentLanguage: en
+  knownRegions:
+    - en
+    - zh-Hans
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15.4"
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CLANG_ENABLE_MODULES: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+
+targets:
+  LayLoc:
+    type: application
+    platform: iOS
+    sources:
+      - path: LayLoc/App
+      - path: LayLoc/UI
+      - path: LayLoc/LocationEngine
+      - path: LayLoc/Protocol
+      - path: LayLoc/Map
+      - path: LayLoc/Route
+      - path: LayLoc/Storage
+      - path: LayLoc/Diagnostics
+      - path: LayLoc/Security
+      - path: LayLoc/Resources
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.layloc.ios
+        SWIFT_OBJC_BRIDGING_HEADER: LayLoc/Protocol/ObjC/LayLoc-Bridging-Header.h
+        INFOPLIST_FILE: LayLoc/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - sdk: Security.framework
+      - sdk: MapKit.framework
+      - sdk: CoreLocation.framework
+      - sdk: AppIntents.framework
+
+  LayLocUnitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/LayLocUnitTests
+      - path: Tests/LayLocIntegrationTests
+      - path: Tests/LayLocPerformanceTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.layloc.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/LayLoc.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LayLoc"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+    dependencies:
+      - target: LayLoc
+
+  LayLocUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/LayLocUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.layloc.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: LayLoc
+    dependencies:
+      - target: LayLoc

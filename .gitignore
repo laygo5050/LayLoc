@@ -2,7 +2,7 @@
 reference/
 
 # Build & Xcode artifacts
-build/
+build-output/
 DerivedData/
 *.ipa
 *.xcarchive

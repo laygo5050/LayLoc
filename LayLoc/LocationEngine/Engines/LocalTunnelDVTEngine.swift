@@ -43,6 +43,7 @@ private final class RemotePairingBonjourResolver: NSObject, NetServiceBrowserDel
     private var services: [NetService] = []
     private var discoveredPorts: [Int] = []
     private var continuation: CheckedContinuation<[Int], Never>?
+    private var retainSelf: RemotePairingBonjourResolver?
     private var finished = false
 
     static func discoverPorts(timeoutSeconds: TimeInterval = 0.9) async -> [Int] {
@@ -60,10 +61,11 @@ private final class RemotePairingBonjourResolver: NSObject, NetServiceBrowserDel
     }
 
     private func start(timeoutSeconds: TimeInterval) {
+        retainSelf = self
         browser.delegate = self
         browser.searchForServices(ofType: "_remotepairing._tcp.", inDomain: "local.")
-        DispatchQueue.main.asyncAfter(deadline: .now() + timeoutSeconds) { [weak self] in
-            self?.finish()
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeoutSeconds) {
+            self.finish()
         }
     }
 
@@ -80,6 +82,7 @@ private final class RemotePairingBonjourResolver: NSObject, NetServiceBrowserDel
         let result = discoveredPorts
         let cont = continuation
         continuation = nil
+        retainSelf = nil
         cont?.resume(returning: result)
     }
 
@@ -300,7 +303,7 @@ public final class LocalTunnelDVTEngine: LocationSimulationEngine {
         #endif
     }
 
-    private nonisolated static func effectiveHostTarget(baseHostIP: String, pairingData: Data) async -> String {
+    internal nonisolated static func effectiveHostTarget(baseHostIP: String, pairingData: Data) async -> String {
         let clean = baseHostIP.trimmingCharacters(in: .whitespacesAndNewlines)
         let base = clean.isEmpty ? "10.7.0.1" : clean
         if base.contains(":") {

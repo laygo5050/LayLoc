@@ -56,4 +56,15 @@ final class ProtocolAndNMEATests: XCTestCase {
         XCTAssertEqual(res.mode, "remote_pairing")
         XCTAssertEqual(res.identifier, "LayLoc-RP-Test-UUID")
     }
+
+    func testRemotePairingHostTargetDiscoveryDoesNotHang() async throws {
+        let dict: [String: Any] = [
+            "public_key": Data(repeating: 0x11, count: 32),
+            "private_key": Data(repeating: 0x22, count: 32),
+            "identifier": "LayLoc-RP-Test-UUID",
+        ]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
+        let target = await LocalTunnelDVTEngine.effectiveHostTarget(baseHostIP: "10.7.0.1", pairingData: plistData)
+        XCTAssertTrue(target.hasPrefix("10.7.0.1"), "Expected resolved target to preserve base host IP, got \(target)")
+    }
 }

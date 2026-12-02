@@ -399,42 +399,51 @@ async fn connect_remote_pairing_tunnel(
 }
 
 async fn probe_dvt_over_adapter(adapter: Adapter, rsd_port: u16) -> Result<(), (String, String)> {
-    let mut adapter = adapter.to_async_handle();
-    let stream = adapter.connect(rsd_port).await.map_err(|err| {
-        (
-            "RSD_CONNECT_FAILED".to_string(),
-            format!("RSD tunnel connect failed: {err}"),
-        )
-    })?;
-    let mut handshake = RsdHandshake::new(stream).await.map_err(|err| {
-        (
-            "RSD_HANDSHAKE_FAILED".to_string(),
-            format!("RSD handshake failed: {err}"),
-        )
-    })?;
-    let mut remote = RemoteServerClient::connect_rsd(&mut adapter, &mut handshake)
-        .await
-        .map_err(|err| {
+    timeout(Duration::from_secs(12), async move {
+        let mut adapter = adapter.to_async_handle();
+        let stream = adapter.connect(rsd_port).await.map_err(|err| {
             (
-                "DVT_CONNECT_FAILED".to_string(),
-                format!(
-                    "DVT RemoteServer connect failed (ensure Developer Mode is ON and Personalized Developer Disk Image is mounted): {err}"
-                ),
+                "RSD_CONNECT_FAILED".to_string(),
+                format!("RSD tunnel connect failed: {err}"),
             )
         })?;
-    remote.read_message(0).await.map_err(|err| {
+        let mut handshake = RsdHandshake::new(stream).await.map_err(|err| {
+            (
+                "RSD_HANDSHAKE_FAILED".to_string(),
+                format!("RSD handshake failed: {err}"),
+            )
+        })?;
+        let mut remote = RemoteServerClient::connect_rsd(&mut adapter, &mut handshake)
+            .await
+            .map_err(|err| {
+                (
+                    "DVT_CONNECT_FAILED".to_string(),
+                    format!(
+                        "DVT RemoteServer connect failed (ensure Developer Mode is ON and Personalized Developer Disk Image is mounted): {err}"
+                    ),
+                )
+            })?;
+        remote.read_message(0).await.map_err(|err| {
+            (
+                "DVT_HELLO_FAILED".to_string(),
+                format!("DVT initial handshake failed: {err}"),
+            )
+        })?;
+        LocationSimulationClient::new(&mut remote).await.map_err(|err| {
+            (
+                "DVT_CHANNEL_FAILED".to_string(),
+                format!("Failed to open LocationSimulation channel: {err}"),
+            )
+        })?;
+        Ok(())
+    })
+    .await
+    .map_err(|_| {
         (
-            "DVT_HELLO_FAILED".to_string(),
-            format!("DVT initial handshake failed: {err}"),
+            "TIMEOUT".to_string(),
+            "Timed out opening RSD / DVT LocationSimulation channel.".to_string(),
         )
-    })?;
-    LocationSimulationClient::new(&mut remote).await.map_err(|err| {
-        (
-            "DVT_CHANNEL_FAILED".to_string(),
-            format!("Failed to open LocationSimulation channel: {err}"),
-        )
-    })?;
-    Ok(())
+    })?
 }
 
 async fn run_dvt_session_loop(

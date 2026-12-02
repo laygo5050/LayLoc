@@ -25,7 +25,7 @@ jobs:
 
   macos-xcode-build-and-test:
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode & Prepare Logs
@@ -68,6 +68,7 @@ jobs:
           if [ -z "$UDID" ]; then echo "No iPhone simulator found"; exit 1; fi
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
       - name: Build Debug & Run Unit, Integration, Performance, and UI Tests
+        timeout-minutes: 15
         run: |
           set -o pipefail
           xcodebuild test \
@@ -75,6 +76,9 @@ jobs:
             -scheme LayLoc \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build-output/DerivedData \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 120 \
+            -maximum-test-execution-time-allowance 180 \
             -only-testing:LayLocUnitTests \
             -only-testing:LayLocUITests \
             | tee build-output/logs/xcodebuild_test.log
@@ -103,6 +107,11 @@ jobs:
               for line in p.read_text(errors="replace").splitlines():
                   if re.search(r"(: error:|^error(\[|:)|XCTAssert|\*\* TEST FAILED \*\*|\*\* BUILD FAILED \*\*|failed \(\d)", line):
                       lines.append(f"{p.name}: {line.strip()}")
+          if not lines:
+              test_log = pathlib.Path("build-output/logs/xcodebuild_test.log")
+              if test_log.exists():
+                  tail = [ln.strip() for ln in test_log.read_text(errors="replace").splitlines() if ln.strip()][-15:]
+                  lines.extend(f"xcodebuild_test.log: {ln}" for ln in tail)
           for entry in lines[:25]:
               safe = entry.replace("%", "%25").replace("\r", "").replace("\n", " ")
               print(f"::error::{safe}")

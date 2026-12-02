@@ -9,11 +9,21 @@ final class LayLocUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.buttons["home.start_button"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons["home.pair_button"].exists)
+        let pairButton = app.buttons["home.pair_button"]
+        XCTAssertTrue(pairButton.exists)
 
         // Verify joystick control is hidden
         XCTAssertFalse(app.buttons["360° Virtual Joystick"].exists)
         XCTAssertFalse(app.buttons["360° 虚拟摇杆"].exists)
+
+        // Verify simplified PairingSheet (Import Pairing File + LocalDevVPN)
+        pairButton.tap()
+        XCTAssertTrue(app.buttons["pair.import_button"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["pair.test_vpn_button"].exists)
+        let closeButton = app.buttons["pair.close_button"]
+        XCTAssertTrue(closeButton.waitForExistence(timeout: 5))
+        closeButton.tap()
+        XCTAssertTrue(app.buttons["home.start_button"].waitForExistence(timeout: 10))
 
         // Verify clean 2-tab shell on iPhone (Locate, Settings — Routes hidden)
         let tabBar = app.tabBars.firstMatch
@@ -22,13 +32,6 @@ final class LayLocUITests: XCTestCase {
             for idx in 0..<2 {
                 tabBar.buttons.element(boundBy: idx).tap()
             }
-            tabBar.buttons.element(boundBy: 0).tap()
         }
-
-        // Verify simplified PairingSheet (Import Pairing File + LocalDevVPN)
-        app.buttons["home.pair_button"].tap()
-        XCTAssertTrue(app.buttons["pair.import_button"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["pair.test_vpn_button"].exists)
-        app.buttons["pair.close_button"].tap()
     }
 }

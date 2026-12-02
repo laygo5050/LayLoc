@@ -1,8 +1,8 @@
-"tab.home" = "定位首页";
-"tab.trajectory" = "轨迹模拟";
-"tab.favorites" = "收藏管理";
-"tab.diagnostics" = "调试诊断";
-"tab.settings" = "设置中心";
+"tab.home" = "定位";
+"tab.trajectory" = "路线";
+"tab.favorites" = "收藏";
+"tab.diagnostics" = "诊断与日志";
+"tab.settings" = "设置";
 
 "common.all" = "全部";
 "common.apply" = "应用";
@@ -149,3 +149,26 @@
 "engine.mfi_virtual.limitations" = "限制：必须由用户自行导入合法授权 MFi-v3 凭据（p7b/pk8）；>15 km 远距离受系统 CLNmeaScreener 限制；不支持 Simulator。";
 "engine.external_mfi.summary" = "监测通过 Lightning / USB-C / 蓝牙连接的合法实体 Apple MFi 外设 GPS 接收器。";
 "engine.external_mfi.limitations" = "限制：需要连接已获 Apple MFi 认证的实体外设硬件。";
+
+"home.action.pair_and_start" = "配对并开始";
+"home.pill.pair_now" = "未配对 · 点击配对";
+"home.pill.paired_ready" = "已配对 · 就绪";
+
+"pair.title" = "配对电脑";
+"pair.status.connected" = "已连接电脑";
+"pair.status.unpaired" = "尚未配对电脑";
+"pair.section.quick" = "一键配对";
+"pair.paste_button" = "从剪贴板粘贴配对码";
+"pair.steps_guide" = "1. 在电脑运行 start_bridge.bat（或 cli serve）\n2. 用 iPhone 相机扫终端二维码，或复制终端的 layloc://pair 链接点上方按钮";
+"pair.manual_disclosure" = "手动输入地址与令牌";
+"pair.connect_verify" = "连接并验证";
+"pair.unpair" = "取消当前配对";
+"pair.error.invalid_link" = "剪贴板中不是有效的 layloc://pair 配对码。";
+"pair.error.invalid_url" = "请输入有效的局域网地址（例如 http://192.168.x.x:18492）。";
+"pair.error.missing_token" = "请输入终端显示的 Bearer Token。";
+
+"trajectory.more_options" = "更多路线选项";
+"settings.section.pairing" = "电脑配对";
+"settings.pair_or_switch" = "扫码 / 粘贴配对码";
+"settings.favorites_and_history" = "收藏与历史记录";
+"settings.advanced_and_diagnostics" = "高级引擎与诊断";

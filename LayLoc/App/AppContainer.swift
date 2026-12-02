@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LayLoc Contributors
 
+import Combine
 import Foundation
 import SwiftUI
 
 @MainActor
 public final class AppContainer: ObservableObject {
+    private static let bridgeURLKey = "layloc.bridgeURL"
+    private static let bridgeTokenAccount = "bridge.bearer.token"
+
     public let storage: LocalStorageManager
     public let logger: StructuredLogger
     public let permissionManager: PermissionManager
@@ -20,8 +24,11 @@ public final class AppContainer: ObservableObject {
     public let mfiVirtualEngine: MFiVirtualAccessoryEngine
     public let externalMFiEngine: ExternalMFiMonitorEngine
     public let coordinator: LocationEngineCoordinator
+    private let vault = KeychainVault()
 
     @Published public var savedRoutes: [SavedRoute] = []
+    @Published public var isPaired: Bool = false
+    @Published public var pairStatusMessage: String?
     @Published public var selectedLanguage: AppLanguage {
         didSet {
             if selectedLanguage == .system {
@@ -93,9 +100,67 @@ public final class AppContainer: ObservableObject {
         }
 
         self.savedRoutes = storage.load([SavedRoute].self, fileName: "saved_routes.json") ?? []
-        if let savedURL = UserDefaults.standard.string(forKey: "layloc.bridgeURL"), !savedURL.isEmpty {
+        if let savedURL = UserDefaults.standard.string(forKey: Self.bridgeURLKey), !savedURL.isEmpty {
             bridge.bridgeEndpointURLString = savedURL
         }
+        if let tokenData = try? vault.load(account: Self.bridgeTokenAccount),
+           let token = String(data: tokenData, encoding: .utf8),
+           !token.isEmpty {
+            bridge.bearerToken = token
+            self.isPaired = !bridge.bridgeEndpointURLString.isEmpty
+        }
+    }
+
+    public func applyPairingLink(_ raw: String) async -> Bool {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              url.scheme?.lowercased() == "layloc",
+              url.host?.lowercased() == "pair",
+              let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            pairStatusMessage = L10n.tr("pair.error.invalid_link")
+            return false
+        }
+        let items = comps.queryItems ?? []
+        guard let bridgeURL = items.first(where: { $0.name == "url" })?.value,
+              let token = items.first(where: { $0.name == "token" })?.value else {
+            pairStatusMessage = L10n.tr("pair.error.invalid_link")
+            return false
+        }
+        return await saveManualBridge(url: bridgeURL, token: token)
+    }
+
+    public func saveManualBridge(url rawURL: String, token rawToken: String) async -> Bool {
+        let cleanURL = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanToken = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let parsed = URL(string: cleanURL), PrivacyGuard.isAuthorizedBridgeURL(parsed) else {
+            pairStatusMessage = L10n.tr("pair.error.invalid_url")
+            isPaired = false
+            return false
+        }
+        guard !cleanToken.isEmpty else {
+            pairStatusMessage = L10n.tr("pair.error.missing_token")
+            isPaired = false
+            return false
+        }
+
+        bridgeEngine.bridgeEndpointURLString = cleanURL
+        bridgeEngine.bearerToken = cleanToken
+        UserDefaults.standard.set(cleanURL, forKey: Self.bridgeURLKey)
+        try? vault.save(data: Data(cleanToken.utf8), account: Self.bridgeTokenAccount)
+        coordinator.selectedEngineKind = .developerHostBridge
+
+        let report = await bridgeEngine.runSelfTest()
+        isPaired = report.passed
+        pairStatusMessage = report.summary
+        logger.log(report.passed ? .info : .warning, category: "Pairing", "Bridge pair check: \(report.summary)")
+        return report.passed
+    }
+
+    public func clearPairing() {
+        bridgeEngine.bearerToken = ""
+        try? vault.delete(account: Self.bridgeTokenAccount)
+        isPaired = false
+        pairStatusMessage = nil
     }
 
     public func saveRoute(_ route: SavedRoute) {
@@ -138,7 +203,9 @@ public final class AppContainer: ObservableObject {
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let queryItems = components?.queryItems ?? []
 
-        if host == "stop" {
+        if host == "pair" {
+            Task { _ = await applyPairingLink(url.absoluteString) }
+        } else if host == "stop" {
             Task { await coordinator.stopAndRestoreRealLocation() }
         } else if host == "start" {
             if let latStr = queryItems.first(where: { $0.name == "lat" })?.value,

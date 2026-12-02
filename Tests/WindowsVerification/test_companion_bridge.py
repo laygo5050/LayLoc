@@ -1,7 +1,20 @@
+from urllib.parse import parse_qs, urlparse
+
 from fastapi.testclient import TestClient
 
 from Tools.LayLocBridge.bridge_backend import VerificationDryRunBackend
 from Tools.LayLocBridge.bridge_server import create_app
+from Tools.LayLocBridge.cli import build_pairing_uri
+
+
+def test_pairing_uri_builder():
+    uri = build_pairing_uri("192.168.1.42", 18492, "tok_abc")
+    parsed = urlparse(uri)
+    assert parsed.scheme == "layloc"
+    assert parsed.netloc == "pair"
+    qs = parse_qs(parsed.query)
+    assert qs["url"] == ["http://192.168.1.42:18492"]
+    assert qs["token"] == ["tok_abc"]
 
 
 def test_bridge_auth_and_location_lifecycle():

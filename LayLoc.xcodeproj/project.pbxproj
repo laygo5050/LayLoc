@@ -814,6 +814,13 @@
 			<key>name</key>
 			<string>Release</string>
 		</dict>
+		<key>577EDE62CB4536F3DF388157</key>
+		<dict>
+			<key>fileRef</key>
+			<string>E901AB537F9BCBFCFED159C1</string>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+		</dict>
 		<key>57D097AB0A90B0FFC98363DB</key>
 		<dict>
 			<key>fileRef</key>
@@ -1341,6 +1348,7 @@
 				<string>37A13237695B4EBED2137AC7</string>
 				<string>D445BAD91217CCD8711FEF22</string>
 				<string>942909D23B886252A81A586C</string>
+				<string>577EDE62CB4536F3DF388157</string>
 				<string>79EC81C01A427497E5F5FB0C</string>
 				<string>D4BECB64A44D0C40279579BD</string>
 				<string>A7247F81547E6914C633EE44</string>
@@ -1660,6 +1668,7 @@
 				<string>F32CFD47BD198271B4846826</string>
 				<string>E5D585F69A21AE7CB0C40350</string>
 				<string>2A8E10AAC853B4FC81D69EDF</string>
+				<string>E901AB537F9BCBFCFED159C1</string>
 				<string>1D2A762CA47D49A9380E307C</string>
 				<string>03C211810C5AF87EEB315F7A</string>
 				<string>351D6DA6A48C2BA1B4C07156</string>
@@ -2054,6 +2063,19 @@
 			<string>FreehandDrawingOverlay.swift</string>
 			<key>path</key>
 			<string>LayLoc/UI/Components/FreehandDrawingOverlay.swift</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+		</dict>
+		<key>E901AB537F9BCBFCFED159C1</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>name</key>
+			<string>PairingSheet.swift</string>
+			<key>path</key>
+			<string>LayLoc/UI/Components/PairingSheet.swift</string>
 			<key>sourceTree</key>
 			<string>SOURCE_ROOT</string>
 		</dict>

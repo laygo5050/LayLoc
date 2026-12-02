@@ -1,9 +1,9 @@
 ﻿{
   "passed": true,
-  "ios_files_checked": 67,
-  "zh_keys_count": 138,
-  "en_keys_count": 138,
-  "used_localization_keys": 138,
+  "ios_files_checked": 68,
+  "zh_keys_count": 158,
+  "en_keys_count": 158,
+  "used_localization_keys": 150,
   "issues": [],
   "warnings": []
 }

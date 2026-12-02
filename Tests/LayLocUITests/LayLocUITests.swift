@@ -4,18 +4,18 @@
 import XCTest
 
 final class LayLocUITests: XCTestCase {
-    func testFiveTabNavigationAndSimulationButtons() {
+    func testThreeTabMinimalFlowAndPrimaryControls() {
         let app = XCUIApplication()
         app.launch()
 
         XCTAssertTrue(app.buttons["home.start_button"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons["home.stop_button"].exists)
+        XCTAssertTrue(app.buttons["home.pair_button"].exists)
 
-        // Verify tab bar items exist cleanly on iPhone
+        // Verify clean 3-tab shell on iPhone (Locate, Routes, Settings)
         let tabBar = app.tabBars.firstMatch
         if tabBar.exists {
-            XCTAssertGreaterThanOrEqual(tabBar.buttons.count, 5)
-            for idx in 0..<5 {
+            XCTAssertEqual(tabBar.buttons.count, 3)
+            for idx in 0..<3 {
                 tabBar.buttons.element(boundBy: idx).tap()
             }
         }

@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import secrets
+import socket
 from pathlib import Path
+from urllib.parse import urlencode
 
 import uvicorn
 
@@ -15,12 +17,61 @@ from .bridge_backend import auto_select_backend
 from .bridge_server import create_app
 
 
+def detect_lan_ip() -> str:
+    """Best-effort local LAN IPv4 detection without making outbound connections."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.connect(("10.255.255.255", 1))
+        ip = sock.getsockname()[0]
+        if ip and not ip.startswith("127."):
+            return ip
+    except OSError:
+        pass
+    finally:
+        sock.close()
+    try:
+        host_ip = socket.gethostbyname(socket.gethostname())
+        if host_ip and not host_ip.startswith("127."):
+            return host_ip
+    except OSError:
+        pass
+    return "127.0.0.1"
+
+
+def build_pairing_uri(host: str, port: int, token: str) -> str:
+    effective_host = detect_lan_ip() if host in ("0.0.0.0", "::", "") else host
+    base_url = f"http://{effective_host}:{port}"
+    return "layloc://pair?" + urlencode({"url": base_url, "token": token})
+
+
+def print_pairing_banner(host: str, port: int, token: str) -> None:
+    uri = build_pairing_uri(host, port, token)
+    effective_host = detect_lan_ip() if host in ("0.0.0.0", "::", "") else host
+    print("\n" + "=" * 60)
+    print("  LayLoc 伴侣桥接已就绪 (LayLocBridge Ready)")
+    print("=" * 60)
+    print(f"  局域网地址 : http://{effective_host}:{port}")
+    print(f"  配对令牌   : {token}")
+    print(f"  一键配对码 : {uri}")
+    try:
+        import qrcode
+
+        qr = qrcode.QRCode(border=1)
+        qr.add_data(uri)
+        qr.make(fit=True)
+        print("\n  用 iPhone 相机扫码配对 / Scan with iPhone Camera:")
+        qr.print_ascii(invert=True)
+    except Exception:
+        print("  (提示: 复制上方一键配对码到手机 LayLoc 点「粘贴配对码」即可)")
+    print("=" * 60 + "\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="layloc-bridge", description="LayLoc Developer Companion Bridge")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    serve_p = sub.add_parser("serve", help="Start localhost REST + WebSocket bridge")
-    serve_p.add_argument("--host", default="127.0.0.1")
+    serve_p = sub.add_parser("serve", help="Start REST + WebSocket bridge with QR pairing")
+    serve_p.add_argument("--host", default="0.0.0.0")
     serve_p.add_argument("--port", type=int, default=18492)
     serve_p.add_argument("--token", default=None, help="Optional bearer token (ephemeral random token generated if omitted)")
     serve_p.add_argument("--dry-run", action="store_true")
@@ -67,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "serve":
         token = args.token or secrets.token_urlsafe(24)
-        print(f"[LayLocBridge] Ephemeral Bearer Token: {token}")
+        print_pairing_banner(args.host, args.port, token)
         app = create_app(backend=auto_select_backend(prefer_dry_run=args.dry_run), auth_token=token)
         uvicorn.run(app, host=args.host, port=args.port, log_level="info")
         return 0

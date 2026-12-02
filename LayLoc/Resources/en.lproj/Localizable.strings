@@ -1,4 +1,4 @@
-"tab.home" = "Location";
+"tab.home" = "Locate";
 "tab.trajectory" = "Routes";
 "tab.favorites" = "Favorites";
 "tab.diagnostics" = "Diagnostics";
@@ -149,3 +149,26 @@
 "engine.mfi_virtual.limitations" = "Limitations: Requires user-imported authorized MFi-v3 credentials (.p7b/.pk8); >15 km targets subject to CLNmeaScreener; unavailable on Simulator.";
 "engine.external_mfi.summary" = "Monitors legitimate Apple MFi-certified physical external GNSS hardware connected via Lightning, USB-C, or Bluetooth.";
 "engine.external_mfi.limitations" = "Limitations: Requires physical MFi-certified external GPS hardware.";
+
+"home.action.pair_and_start" = "Pair & Locate";
+"home.pill.pair_now" = "Unpaired · Tap to Pair";
+"home.pill.paired_ready" = "Paired · Ready";
+
+"pair.title" = "Pair Computer";
+"pair.status.connected" = "Computer Connected";
+"pair.status.unpaired" = "Not Paired";
+"pair.section.quick" = "Quick Pair";
+"pair.paste_button" = "Paste Pairing Link from Clipboard";
+"pair.steps_guide" = "1. Run start_bridge.bat (or cli serve) on your PC/Mac.\n2. Scan the terminal QR with iPhone Camera or copy the layloc://pair link and tap above.";
+"pair.manual_disclosure" = "Enter URL & Token Manually";
+"pair.connect_verify" = "Connect & Verify";
+"pair.unpair" = "Unpair Computer";
+"pair.error.invalid_link" = "Clipboard does not contain a valid layloc://pair link.";
+"pair.error.invalid_url" = "Enter a valid local network URL (e.g. http://192.168.x.x:18492).";
+"pair.error.missing_token" = "Enter the Bearer Token shown in the terminal.";
+
+"trajectory.more_options" = "More Route Options";
+"settings.section.pairing" = "Computer Pairing";
+"settings.pair_or_switch" = "Scan QR / Paste Link";
+"settings.favorites_and_history" = "Favorites & History";
+"settings.advanced_and_diagnostics" = "Advanced Engines & Diagnostics";

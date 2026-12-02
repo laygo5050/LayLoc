@@ -6,8 +6,6 @@ import SwiftUI
 public enum RootTab: String, CaseIterable, Identifiable {
     case home
     case trajectory
-    case favorites
-    case diagnostics
     case settings
 
     public var id: String { rawValue }
@@ -16,8 +14,6 @@ public enum RootTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "tab.home"
         case .trajectory: return "tab.trajectory"
-        case .favorites: return "tab.favorites"
-        case .diagnostics: return "tab.diagnostics"
         case .settings: return "tab.settings"
         }
     }
@@ -26,9 +22,7 @@ public enum RootTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "location.north.circle.fill"
         case .trajectory: return "point.topleft.down.curvedto.point.bottomright.up.fill"
-        case .favorites: return "star.circle.fill"
-        case .diagnostics: return "waveform.path.ecg.rectangle.fill"
-        case .settings: return "gearshape.2.fill"
+        case .settings: return "gearshape.fill"
         }
     }
 }
@@ -79,11 +73,11 @@ public struct RootNavigationView: View {
             LocationHomeView(container: container, coordinator: container.coordinator)
         case .trajectory:
             TrajectoryView(container: container, coordinator: container.coordinator)
-        case .favorites:
-            FavoritesView(
+        case .settings:
+            SettingsView(
                 container: container,
-                favoritesRepo: container.favoritesRepository,
-                historyRepo: container.historyRepository,
+                coordinator: container.coordinator,
+                permissionManager: container.permissionManager,
                 onJumpToMap: { place in
                     container.coordinator.setTargetCoordinate(
                         latitude: place.latitude,
@@ -93,14 +87,6 @@ public struct RootNavigationView: View {
                     )
                     selectedTab = .home
                 }
-            )
-        case .diagnostics:
-            DiagnosticsView(coordinator: container.coordinator, logger: container.logger)
-        case .settings:
-            SettingsView(
-                container: container,
-                coordinator: container.coordinator,
-                permissionManager: container.permissionManager
             )
         }
     }

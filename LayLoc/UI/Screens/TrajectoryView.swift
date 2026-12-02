@@ -20,8 +20,8 @@ public struct TrajectoryView: View {
     @State private var playbackMode: RoutePlaybackMode = .once
     @State private var speedPreset: MovementSpeedPreset = .running
     @State private var customSpeedMps: Double = 3.0
-    @State private var startProgressFraction: Double = 0.0
     @State private var isFreehandMode = false
+    @State private var showMoreOptions = false
     @State private var showGPXImporter = false
     @State private var shareURL: URL?
     @State private var statusBanner: String?
@@ -64,7 +64,7 @@ public struct TrajectoryView: View {
                         )
                     }
                 }
-                .frame(minHeight: 260, maxHeight: 360)
+                .frame(minHeight: 270, maxHeight: 390)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
@@ -76,9 +76,75 @@ public struct TrajectoryView: View {
                             playbackStatusCard(prog)
                         }
 
-                        routeBuilderCard
-                        playbackOptionsCard
-                        savedRoutesCard
+                        primaryRouteCard
+
+                        DisclosureGroup(L10n.tr("trajectory.more_options"), isExpanded: $showMoreOptions) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                TextField(L10n.tr("trajectory.route_name"), text: $routeName)
+                                    .textFieldStyle(.roundedBorder)
+
+                                HStack(spacing: 8) {
+                                    Button(L10n.tr("trajectory.snap_roads")) {
+                                        Task {
+                                            let snapped = try? await RoutePlannerService.planRoadSnappedRoute(waypoints: waypoints)
+                                            if let snapped, !snapped.isEmpty {
+                                                plannedPoints = snapped
+                                                statusBanner = L10n.tr("trajectory.roads_snapped")
+                                            }
+                                        }
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .disabled(waypoints.count < 2)
+
+                                    Button(L10n.tr("trajectory.freehand")) { isFreehandMode.toggle() }
+                                        .buttonStyle(.bordered)
+
+                                    Button(L10n.tr("common.save")) {
+                                        let r = SavedRoute(name: routeName, points: activeRoutePoints, playbackMode: playbackMode, speedMps: customSpeedMps)
+                                        container.saveRoute(r)
+                                        statusBanner = L10n.tr("trajectory.saved")
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .disabled(activeRoutePoints.count < 2)
+                                }
+                                .font(.caption)
+
+                                Picker(L10n.tr("trajectory.loop_mode"), selection: $playbackMode) {
+                                    ForEach(RoutePlaybackMode.allCases) { mode in
+                                        Text(L10n.tr(mode.localizationKey)).tag(mode)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+
+                                Toggle(L10n.tr("trajectory.deterministic"), isOn: $coordinator.deterministicReplayEnabled)
+                                    .font(.caption)
+
+                                if !container.savedRoutes.isEmpty {
+                                    Divider()
+                                    Text(L10n.tr("trajectory.saved_routes"))
+                                        .font(.caption.weight(.semibold))
+                                    ForEach(container.savedRoutes) { route in
+                                        HStack {
+                                            Text(route.name).font(.caption)
+                                            Spacer()
+                                            Button(L10n.tr("common.load")) {
+                                                routeName = route.name
+                                                waypoints = route.points
+                                                plannedPoints = route.points
+                                                playbackMode = route.playbackMode
+                                                customSpeedMps = route.speedMps
+                                                if let first = route.points.first { region.center = first.coordinate }
+                                            }
+                                            .buttonStyle(.bordered)
+                                            .font(.caption2)
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(.top, 8)
+                        }
+                        .padding(LayLocDesign.cardPadding)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: LayLocDesign.cornerRadiusCard, style: .continuous))
                     }
                     .padding()
                 }
@@ -99,17 +165,65 @@ public struct TrajectoryView: View {
                 }
             }
             .sheet(isPresented: $showGPXImporter) {
-                DocumentImportSheet(contentTypes: [.xml, .data]) { url in
-                    importGPX(from: url)
-                }
+                DocumentImportSheet(contentTypes: [.xml, .data]) { url in importGPX(from: url) }
             }
-            .sheet(isPresented: Binding(
-                get: { shareURL != nil },
-                set: { if !$0 { shareURL = nil } }
-            )) {
-                if let shareURL {
-                    ShareFileSheet(items: [shareURL])
+            .sheet(isPresented: Binding(get: { shareURL != nil }, set: { if !$0 { shareURL = nil } })) {
+                if let shareURL { ShareFileSheet(items: [shareURL]) }
+            }
+        }
+    }
+
+    private var primaryRouteCard: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("\(L10n.tr("trajectory.points_count")): \(activeRoutePoints.count)")
+                    Spacer()
+                    Text(GeodesicMath.formatDistance(GeodesicMath.polylineDistanceMeters(activeRoutePoints.map(\.coordinate))))
+                    if !activeRoutePoints.isEmpty {
+                        Button(L10n.tr("common.clear")) {
+                            waypoints.removeAll()
+                            plannedPoints.removeAll()
+                        }
+                        .foregroundStyle(.red)
+                    }
                 }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+                HStack {
+                    ForEach(MovementSpeedPreset.allCases) { preset in
+                        Button(L10n.tr(preset.localizationKey)) {
+                            speedPreset = preset
+                            customSpeedMps = preset.defaultSpeedMps
+                            coordinator.setTrajectorySpeed(customSpeedMps)
+                        }
+                        .font(.caption)
+                        .buttonStyle(.bordered)
+                        .tint(speedPreset == preset ? .accentColor : .secondary)
+                    }
+                    Spacer()
+                    Text(String(format: "%.1f m/s", customSpeedMps))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+
+                Slider(value: $customSpeedMps, in: 0.5...40.0, step: 0.5)
+                    .onChange(of: customSpeedMps) { newSpeed in
+                        coordinator.setTrajectorySpeed(newSpeed)
+                    }
+
+                Button {
+                    let route = SavedRoute(name: routeName, points: activeRoutePoints, playbackMode: playbackMode, speedMps: customSpeedMps)
+                    Task {
+                        await coordinator.startTrajectory(route: route, mode: playbackMode, speedMps: customSpeedMps)
+                    }
+                } label: {
+                    Label(L10n.tr("trajectory.start_playback"), systemImage: "play.circle.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(activeRoutePoints.count < 2)
             }
         }
     }
@@ -128,14 +242,6 @@ public struct TrajectoryView: View {
                     }
                 }
                 ProgressView(value: prog.progressFraction)
-                HStack {
-                    Text("\(L10n.tr("trajectory.covered")): \(GeodesicMath.formatDistance(prog.distanceCoveredMeters))")
-                    Spacer()
-                    Text("\(L10n.tr("trajectory.laps")): \(prog.lapCount)")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
                 HStack(spacing: 10) {
                     Button(prog.state == .paused ? L10n.tr("common.resume") : L10n.tr("common.pause")) {
                         coordinator.setTrajectoryPaused(prog.state != .paused)
@@ -146,152 +252,6 @@ public struct TrajectoryView: View {
                     }
                     .buttonStyle(.bordered)
                     .tint(.red)
-                }
-            }
-        }
-    }
-
-    private var routeBuilderCard: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 10) {
-                TextField(L10n.tr("trajectory.route_name"), text: $routeName)
-                    .textFieldStyle(.roundedBorder)
-
-                HStack {
-                    Text("\(L10n.tr("trajectory.points_count")): \(activeRoutePoints.count)")
-                    Spacer()
-                    Text(GeodesicMath.formatDistance(GeodesicMath.polylineDistanceMeters(activeRoutePoints.map(\.coordinate))))
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-                HStack(spacing: 8) {
-                    Button(L10n.tr("trajectory.snap_roads")) {
-                        Task {
-                            let snapped = try? await RoutePlannerService.planRoadSnappedRoute(waypoints: waypoints)
-                            if let snapped, !snapped.isEmpty {
-                                plannedPoints = snapped
-                                statusBanner = L10n.tr("trajectory.roads_snapped")
-                            }
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(waypoints.count < 2)
-
-                    Button(L10n.tr("trajectory.freehand")) {
-                        isFreehandMode.toggle()
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button(L10n.tr("common.save")) {
-                        let r = SavedRoute(name: routeName, points: activeRoutePoints, playbackMode: playbackMode, speedMps: customSpeedMps)
-                        container.saveRoute(r)
-                        statusBanner = L10n.tr("trajectory.saved")
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(activeRoutePoints.count < 2)
-
-                    Button(L10n.tr("common.clear")) {
-                        waypoints.removeAll()
-                        plannedPoints.removeAll()
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(.red)
-                }
-                .font(.caption)
-            }
-        }
-    }
-
-    private var playbackOptionsCard: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 10) {
-                Picker(L10n.tr("trajectory.loop_mode"), selection: $playbackMode) {
-                    ForEach(RoutePlaybackMode.allCases) { mode in
-                        Text(L10n.tr(mode.localizationKey)).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                HStack {
-                    ForEach(MovementSpeedPreset.allCases) { preset in
-                        Button(L10n.tr(preset.localizationKey)) {
-                            speedPreset = preset
-                            customSpeedMps = preset.defaultSpeedMps
-                            coordinator.setTrajectorySpeed(customSpeedMps)
-                        }
-                        .font(.caption)
-                        .buttonStyle(.bordered)
-                        .tint(speedPreset == preset ? .accentColor : .secondary)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(String(format: "%@: %.1f m/s (%.1f km/h)", L10n.tr("trajectory.speed"), customSpeedMps, customSpeedMps * 3.6))
-                        .font(.caption.monospacedDigit())
-                    Slider(value: $customSpeedMps, in: 0.5...40.0, step: 0.5)
-                        .onChange(of: customSpeedMps) { newSpeed in
-                            coordinator.setTrajectorySpeed(newSpeed)
-                        }
-                }
-
-                Toggle(L10n.tr("trajectory.deterministic"), isOn: $coordinator.deterministicReplayEnabled)
-                    .font(.caption)
-
-                Button {
-                    let route = SavedRoute(name: routeName, points: activeRoutePoints, playbackMode: playbackMode, speedMps: customSpeedMps)
-                    Task {
-                        await coordinator.startTrajectory(
-                            route: route,
-                            mode: playbackMode,
-                            speedMps: customSpeedMps,
-                            startFraction: startProgressFraction
-                        )
-                    }
-                } label: {
-                    Label(L10n.tr("trajectory.start_playback"), systemImage: "play.circle.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(activeRoutePoints.count < 2)
-            }
-        }
-    }
-
-    private var savedRoutesCard: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L10n.tr("trajectory.saved_routes"))
-                    .font(.subheadline.weight(.semibold))
-                if container.savedRoutes.isEmpty {
-                    Text(L10n.tr("trajectory.no_saved_routes"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(container.savedRoutes) { route in
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(route.name).font(.subheadline)
-                                Text("\(route.points.count) pts · \(GeodesicMath.formatDistance(route.totalDistanceMeters))")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button(L10n.tr("common.load")) {
-                                routeName = route.name
-                                waypoints = route.points
-                                plannedPoints = route.points
-                                playbackMode = route.playbackMode
-                                customSpeedMps = route.speedMps
-                                if let first = route.points.first {
-                                    region.center = first.coordinate
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            .font(.caption)
-                        }
-                        Divider()
-                    }
                 }
             }
         }
@@ -308,9 +268,7 @@ public struct TrajectoryView: View {
         routeName = parsed.name
         waypoints = parsed.points
         plannedPoints = parsed.points
-        if let first = parsed.points.first {
-            region.center = first.coordinate
-        }
+        if let first = parsed.points.first { region.center = first.coordinate }
         container.saveRoute(parsed)
         statusBanner = L10n.tr("trajectory.gpx_imported")
     }

@@ -215,7 +215,7 @@ public struct PairingSheet: View {
             }
             .fileImporter(
                 isPresented: $showPairingImporter,
-                allowedContentTypes: [.data, .propertyList, .xml]
+                allowedContentTypes: [.item]
             ) { result in
                 if case .success(let fileURL) = result {
                     Task {

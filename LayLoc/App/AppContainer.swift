@@ -126,12 +126,28 @@ public final class AppContainer: ObservableObject {
             if validation.ok {
                 localTunnel.pairingRecordData = pairingData
                 self.hasLocalPairingFile = true
-                if let udid = validation.udid, !udid.isEmpty {
-                    self.localPairingSummary = "UDID: \(udid)"
-                } else {
-                    self.localPairingSummary = L10n.tr("pair.local.connected")
-                }
+                self.localPairingSummary = Self.formatLocalPairingSummary(validation)
             }
+        }
+    }
+
+    private static func formatLocalPairingSummary(_ validation: PairingValidationResult) -> String {
+        switch validation.mode {
+        case "remote_pairing":
+            if let id = validation.identifier, !id.isEmpty {
+                return "Remote Pairing (iOS 26.4+/27) · \(id)"
+            }
+            return "Remote Pairing (iOS 26.4+/27)"
+        case "dual":
+            if let udid = validation.udid, !udid.isEmpty {
+                return "Dual (RPPairing + Lockdown) · \(udid)"
+            }
+            return "Dual (RPPairing + Lockdown)"
+        default:
+            if let udid = validation.udid, !udid.isEmpty {
+                return "UDID: \(udid)"
+            }
+            return L10n.tr("pair.local.connected")
         }
     }
 
@@ -153,11 +169,7 @@ public final class AppContainer: ObservableObject {
         try? vault.save(data: data, account: Self.localPairingAccount)
         coordinator.selectedEngineKind = .localTunnelDVT
         hasLocalPairingFile = true
-        if let udid = validation.udid, !udid.isEmpty {
-            localPairingSummary = "UDID: \(udid)"
-        } else {
-            localPairingSummary = L10n.tr("pair.local.connected")
-        }
+        localPairingSummary = Self.formatLocalPairingSummary(validation)
         logger.log(.info, category: "Pairing", "Imported local device pairing file (\(data.count) bytes).")
         _ = await probeLocalTunnel()
         return true
@@ -301,7 +313,7 @@ public final class AppContainer: ObservableObject {
         guard let data = try? Data(contentsOf: url) else { return }
 
         let ext = url.pathExtension.lowercased()
-        if ext == "mobiledevicepairing" || ext == "mobilepair" || ext == "plist" {
+        if ext == "mobiledevicepairing" || ext == "mobilepair" || ext == "rppairing" || ext == "plist" {
             Task { _ = await importLocalPairingData(data) }
         } else if ext == "gpx" || ext == "xml" {
             if let route = try? GPXCodec.parse(data: data) {

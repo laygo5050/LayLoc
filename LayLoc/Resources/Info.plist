@@ -75,6 +75,11 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_layloc._tcp</string>
+		<string>_remotepairing._tcp</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>LayLoc uses the camera to scan the pairing QR code displayed by your computer.</string>
 	<key>NSLocalNetworkUsageDescription</key>
@@ -148,6 +153,7 @@
 				<array>
 					<string>mobiledevicepairing</string>
 					<string>mobilepair</string>
+					<string>rppairing</string>
 				</array>
 			</dict>
 		</dict>

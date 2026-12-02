@@ -6,13 +6,18 @@ use std::{
 };
 
 use idevice::{
-    IdeviceService, RsdService,
+    IdeviceError, IdeviceService, ReadWrite, RsdService,
     core_device_proxy::CoreDeviceProxy,
     dvt::{location_simulation::LocationSimulationClient, remote_server::RemoteServerClient},
     pairing_file::PairingFile,
     provider::TcpProvider,
+    remote_pairing::{
+        RemotePairingClient, RpPairingFile, RpPairingSocket, connect_tls_psk_tunnel_native,
+        errors::RemotePairingError,
+    },
     rsd::RsdHandshake,
     services::simulate_location::LocationSimulationService,
+    tcp::adapter::Adapter,
 };
 use serde_json::{Value, json};
 use tokio::{
@@ -23,6 +28,7 @@ use tokio::{
 };
 
 const LOCKDOWN_PORT: u16 = 62078;
+const DEFAULT_RP_PORT: u16 = 49152;
 
 enum SessionCommand {
     Update {
@@ -36,8 +42,49 @@ enum SessionCommand {
 }
 
 struct ActiveSession {
-    host_ip: String,
+    addr: IpAddr,
+    mode: String,
     cmd_tx: mpsc::Sender<SessionCommand>,
+}
+
+#[derive(Clone)]
+struct ParsedPairing {
+    rp: Option<RpPairingFile>,
+    lockdown: Option<PairingFile>,
+}
+
+impl ParsedPairing {
+    fn kind_label(&self) -> &'static str {
+        match (&self.rp, &self.lockdown) {
+            (Some(_), Some(_)) => "dual",
+            (Some(_), None) => "remote_pairing",
+            (None, Some(_)) => "lockdown",
+            (None, None) => "invalid",
+        }
+    }
+
+    fn udid(&self) -> Option<String> {
+        self.lockdown.as_ref().and_then(|pf| pf.udid.clone())
+    }
+
+    fn identifier(&self) -> Option<String> {
+        self.rp.as_ref().map(|rp| rp.identifier.clone())
+    }
+
+    fn host_id(&self) -> Option<String> {
+        self.lockdown.as_ref().map(|pf| pf.host_id.clone())
+    }
+
+    fn system_buid(&self) -> Option<String> {
+        self.lockdown.as_ref().map(|pf| pf.system_buid.clone())
+    }
+}
+
+struct RemotePairingTunnel {
+    rp_client: RemotePairingClient<RpPairingSocket<TcpStream>>,
+    adapter: Adapter,
+    rsd_port: u16,
+    rp_port: u16,
 }
 
 fn runtime() -> &'static Runtime {
@@ -103,25 +150,79 @@ fn parse_host_ip(host_ip: *const c_char) -> Result<String, String> {
     }
 }
 
-fn parse_pairing_bytes(bytes: *const u8, len: usize) -> Result<PairingFile, String> {
+/// Parses `"10.7.0.1"`, `"10.7.0.1:51234"`, or `"10.7.0.1:51234,49152"` into an IP address
+/// and deduplicated Remote Pairing candidate ports (defaulting/falling back to `49152`).
+fn parse_host_target(host_spec: &str) -> Result<(IpAddr, Vec<u16>), String> {
+    let trimmed = host_spec.trim();
+    if let Ok(addr) = trimmed.parse::<IpAddr>() {
+        return Ok((addr, vec![DEFAULT_RP_PORT]));
+    }
+
+    if let Some((left, right)) = trimmed.rsplit_once(':') {
+        let host_part = left.trim().trim_start_matches('[').trim_end_matches(']');
+        if let Ok(addr) = host_part.parse::<IpAddr>() {
+            let mut ports = Vec::new();
+            for token in right.split(',') {
+                let t = token.trim();
+                if t.is_empty() {
+                    continue;
+                }
+                let port: u16 = t
+                    .parse()
+                    .map_err(|e| format!("Invalid port '{t}' in tunnel target '{trimmed}': {e}"))?;
+                if port > 0 && !ports.contains(&port) {
+                    ports.push(port);
+                }
+            }
+            if ports.is_empty() {
+                return Err(format!("No valid ports in tunnel target '{trimmed}'"));
+            }
+            if !ports.contains(&DEFAULT_RP_PORT) {
+                ports.push(DEFAULT_RP_PORT);
+            }
+            return Ok((addr, ports));
+        }
+    }
+
+    Err(format!("Invalid tunnel host target '{trimmed}'"))
+}
+
+fn parse_pairing_bytes(bytes: *const u8, len: usize) -> Result<ParsedPairing, String> {
     if bytes.is_null() || len == 0 || len > 4_000_000 {
         return Err("Pairing file is empty or exceeds size limit.".to_string());
     }
     let slice = unsafe { std::slice::from_raw_parts(bytes, len) };
-    PairingFile::from_bytes(slice).map_err(|e| format!("Invalid pairing file: {e}"))
+    let rp = RpPairingFile::from_bytes(slice);
+    let lockdown = PairingFile::from_bytes(slice);
+
+    match (rp.ok(), lockdown.ok()) {
+        (None, None) => {
+            let rp_err = RpPairingFile::from_bytes(slice)
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default();
+            let ld_err = PairingFile::from_bytes(slice)
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default();
+            Err(format!(
+                "Invalid pairing file (neither RPPairing [{rp_err}] nor Lockdown [{ld_err}])."
+            ))
+        }
+        (rp_opt, ld_opt) => Ok(ParsedPairing {
+            rp: rp_opt,
+            lockdown: ld_opt,
+        }),
+    }
 }
 
-fn build_provider(host_ip: &str, pairing_file: PairingFile) -> Result<(IpAddr, TcpProvider), String> {
-    let addr: IpAddr = host_ip
-        .parse()
-        .map_err(|e| format!("Invalid tunnel host IP '{host_ip}': {e}"))?;
-    let provider = TcpProvider {
+fn build_provider(addr: IpAddr, pairing_file: PairingFile) -> TcpProvider {
+    TcpProvider {
         addr,
         scope_id: None,
         pairing_file,
         label: "LayLoc-LocalTunnel".to_string(),
-    };
-    Ok((addr, provider))
+    }
 }
 
 async fn check_lockdown_tcp(addr: IpAddr) -> Result<(), (String, String)> {
@@ -130,17 +231,325 @@ async fn check_lockdown_tcp(addr: IpAddr) -> Result<(), (String, String)> {
         Ok(Ok(_stream)) => Ok(()),
         Ok(Err(err)) => Err((
             "VPN_OFF".to_string(),
-            format!("Cannot reach {sock_addr} ({err}). Please turn on LocalDevVPN / StosVPN."),
+            format!(
+                "Cannot reach {sock_addr} ({err}). Please turn on LocalDevVPN / StosVPN and connect to Wi-Fi."
+            ),
         )),
         Err(_) => Err((
             "VPN_OFF".to_string(),
-            format!("Timed out reaching {sock_addr}. Please turn on LocalDevVPN / StosVPN."),
+            format!(
+                "Timed out reaching {sock_addr}. Please turn on LocalDevVPN / StosVPN and connect to Wi-Fi."
+            ),
         )),
     }
 }
 
-async fn probe_async(host_ip: String, pairing_file: PairingFile) -> Value {
-    let (addr, provider) = match build_provider(&host_ip, pairing_file) {
+async fn connect_remote_pairing_tunnel(
+    addr: IpAddr,
+    rp_ports: &[u16],
+    mut rp_file: RpPairingFile,
+) -> Result<RemotePairingTunnel, (String, String)> {
+    let mut connected: Option<(u16, TcpStream)> = None;
+    let mut last_connect_err = String::new();
+
+    for &port in rp_ports {
+        let sock_addr = SocketAddr::new(addr, port);
+        match timeout(Duration::from_secs(3), TcpStream::connect(sock_addr)).await {
+            Ok(Ok(stream)) => {
+                connected = Some((port, stream));
+                break;
+            }
+            Ok(Err(err)) => {
+                last_connect_err = format!("{sock_addr}: {err}");
+            }
+            Err(_) => {
+                last_connect_err = format!("{sock_addr}: timed out");
+            }
+        }
+    }
+
+    let (rp_port, ctrl_stream) = match connected {
+        Some(v) => v,
+        None => {
+            return Err((
+                "VPN_OFF".to_string(),
+                format!(
+                    "Cannot reach Remote Pairing service on {addr} ({last_connect_err}). Ensure LocalDevVPN is ON, Wi-Fi is connected, and try rebooting iPhone if port drifted."
+                ),
+            ));
+        }
+    };
+
+    let mut rp_client = RemotePairingClient::new(RpPairingSocket::new(ctrl_stream), "LayLoc-LocalTunnel");
+
+    match timeout(Duration::from_secs(6), rp_client.attempt_pair_verify()).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(err)) => {
+            return Err((
+                "RP_HANDSHAKE_FAILED".to_string(),
+                format!("Remote Pairing handshake failed on {addr}:{rp_port} ({err})."),
+            ));
+        }
+        Err(_) => {
+            return Err((
+                "TIMEOUT".to_string(),
+                format!("Timed out during Remote Pairing handshake on {addr}:{rp_port}."),
+            ));
+        }
+    }
+
+    match timeout(Duration::from_secs(6), rp_client.validate_pairing(&mut rp_file)).await {
+        Ok(Ok(())) => {}
+        Ok(Err(IdeviceError::RemotePairing(RemotePairingError::PairVerifyFailed))) => {
+            return Err((
+                "RP_PAIR_VERIFY_FAILED".to_string(),
+                "Remote Pairing verification failed — regenerate an .rppairing file with idevice_pair and re-import it.".to_string(),
+            ));
+        }
+        Ok(Err(err)) => {
+            return Err((
+                "RP_PAIR_VERIFY_FAILED".to_string(),
+                format!("Remote Pairing verification error: {err}"),
+            ));
+        }
+        Err(_) => {
+            return Err((
+                "TIMEOUT".to_string(),
+                "Timed out verifying Remote Pairing credentials.".to_string(),
+            ));
+        }
+    }
+
+    let tunnel_port = match timeout(Duration::from_secs(6), rp_client.create_tcp_listener()).await {
+        Ok(Ok(p)) => p,
+        Ok(Err(err)) => {
+            return Err((
+                "RP_LISTENER_FAILED".to_string(),
+                format!("Remote Pairing create_tcp_listener failed: {err}"),
+            ));
+        }
+        Err(_) => {
+            return Err((
+                "TIMEOUT".to_string(),
+                "Timed out creating Remote Pairing TCP tunnel listener.".to_string(),
+            ));
+        }
+    };
+
+    let tunnel_addr = SocketAddr::new(addr, tunnel_port);
+    let tunnel_stream = match timeout(Duration::from_secs(5), TcpStream::connect(tunnel_addr)).await {
+        Ok(Ok(s)) => s,
+        Ok(Err(err)) => {
+            return Err((
+                "RP_TUNNEL_CONNECT_FAILED".to_string(),
+                format!("Failed connecting to Remote Pairing tunnel port {tunnel_addr}: {err}"),
+            ));
+        }
+        Err(_) => {
+            return Err((
+                "TIMEOUT".to_string(),
+                format!("Timed out connecting to Remote Pairing tunnel port {tunnel_addr}."),
+            ));
+        }
+    };
+
+    let cd_tunnel = match timeout(
+        Duration::from_secs(8),
+        connect_tls_psk_tunnel_native(tunnel_stream, rp_client.encryption_key()),
+    )
+    .await
+    {
+        Ok(Ok(t)) => t,
+        Ok(Err(err)) => {
+            return Err((
+                "RP_CDTUNNEL_FAILED".to_string(),
+                format!("TLS-PSK CDTunnel handshake failed: {err}"),
+            ));
+        }
+        Err(_) => {
+            return Err((
+                "TIMEOUT".to_string(),
+                "Timed out establishing TLS-PSK CDTunnel.".to_string(),
+            ));
+        }
+    };
+
+    let our_ip = cd_tunnel
+        .info
+        .client_address
+        .parse::<IpAddr>()
+        .map_err(|e| ("TUNNEL_ERROR".to_string(), format!("Invalid tunnel client IP: {e}")))?;
+    let their_ip = cd_tunnel
+        .info
+        .server_address
+        .parse::<IpAddr>()
+        .map_err(|e| ("TUNNEL_ERROR".to_string(), format!("Invalid tunnel server IP: {e}")))?;
+    let rsd_port = cd_tunnel.info.server_rsd_port;
+    let mtu = cd_tunnel.info.mtu as usize;
+    let stream: Box<dyn ReadWrite> = Box::new(cd_tunnel.into_inner());
+    let mut adapter = Adapter::new(Box::new(stream), our_ip, their_ip);
+    adapter.set_mss(mtu.saturating_sub(60));
+
+    Ok(RemotePairingTunnel {
+        rp_client,
+        adapter,
+        rsd_port,
+        rp_port,
+    })
+}
+
+async fn probe_dvt_over_adapter(adapter: Adapter, rsd_port: u16) -> Result<(), (String, String)> {
+    let mut adapter = adapter.to_async_handle();
+    let stream = adapter.connect(rsd_port).await.map_err(|err| {
+        (
+            "RSD_CONNECT_FAILED".to_string(),
+            format!("RSD tunnel connect failed: {err}"),
+        )
+    })?;
+    let mut handshake = RsdHandshake::new(stream).await.map_err(|err| {
+        (
+            "RSD_HANDSHAKE_FAILED".to_string(),
+            format!("RSD handshake failed: {err}"),
+        )
+    })?;
+    let mut remote = RemoteServerClient::connect_rsd(&mut adapter, &mut handshake)
+        .await
+        .map_err(|err| {
+            (
+                "DVT_CONNECT_FAILED".to_string(),
+                format!(
+                    "DVT RemoteServer connect failed (ensure Developer Mode is ON and Personalized Developer Disk Image is mounted): {err}"
+                ),
+            )
+        })?;
+    remote.read_message(0).await.map_err(|err| {
+        (
+            "DVT_HELLO_FAILED".to_string(),
+            format!("DVT initial handshake failed: {err}"),
+        )
+    })?;
+    LocationSimulationClient::new(&mut remote).await.map_err(|err| {
+        (
+            "DVT_CHANNEL_FAILED".to_string(),
+            format!("Failed to open LocationSimulation channel: {err}"),
+        )
+    })?;
+    Ok(())
+}
+
+async fn run_dvt_session_loop(
+    adapter: Adapter,
+    rsd_port: u16,
+    mode: String,
+    initial_lat: f64,
+    initial_lon: f64,
+    init_tx: oneshot::Sender<Result<String, (String, String)>>,
+    mut cmd_rx: mpsc::Receiver<SessionCommand>,
+    _rp_keepalive: Option<RemotePairingClient<RpPairingSocket<TcpStream>>>,
+) {
+    let mut adapter = adapter.to_async_handle();
+    let stream = match adapter.connect(rsd_port).await {
+        Ok(s) => s,
+        Err(err) => {
+            let _ = init_tx.send(Err((
+                "RSD_CONNECT_FAILED".to_string(),
+                format!("RSD port connect failed: {err}"),
+            )));
+            return;
+        }
+    };
+    let mut handshake = match RsdHandshake::new(stream).await {
+        Ok(h) => h,
+        Err(err) => {
+            let _ = init_tx.send(Err((
+                "RSD_HANDSHAKE_FAILED".to_string(),
+                format!("RSD handshake failed: {err}"),
+            )));
+            return;
+        }
+    };
+    let mut remote = match RemoteServerClient::connect_rsd(&mut adapter, &mut handshake).await {
+        Ok(r) => r,
+        Err(err) => {
+            let _ = init_tx.send(Err((
+                "DVT_CONNECT_FAILED".to_string(),
+                format!(
+                    "DVT connect failed (check Developer Mode and ensure Personalized Developer Disk Image is mounted): {err}"
+                ),
+            )));
+            return;
+        }
+    };
+    if let Err(err) = remote.read_message(0).await {
+        let _ = init_tx.send(Err((
+            "DVT_HELLO_FAILED".to_string(),
+            format!("DVT handshake read failed: {err}"),
+        )));
+        return;
+    }
+    let mut ls_client = match LocationSimulationClient::new(&mut remote).await {
+        Ok(c) => c,
+        Err(err) => {
+            let _ = init_tx.send(Err((
+                "DVT_CHANNEL_FAILED".to_string(),
+                format!("LocationSimulation channel open failed: {err}"),
+            )));
+            return;
+        }
+    };
+
+    if let Err(err) = ls_client.set(initial_lat, initial_lon).await {
+        let _ = init_tx.send(Err((
+            "SET_FAILED".to_string(),
+            format!("LocationSimulation set failed: {err}"),
+        )));
+        return;
+    }
+
+    let _ = init_tx.send(Ok(mode));
+
+    let mut current_lat = initial_lat;
+    let mut current_lon = initial_lon;
+    let mut keepalive = interval(Duration::from_secs(5));
+    keepalive.tick().await;
+
+    loop {
+        tokio::select! {
+            _ = keepalive.tick() => {
+                if ls_client.set(current_lat, current_lon).await.is_err() {
+                    break;
+                }
+            }
+            maybe_cmd = cmd_rx.recv() => {
+                match maybe_cmd {
+                    Some(SessionCommand::Update { latitude, longitude, reply }) => {
+                        current_lat = latitude;
+                        current_lon = longitude;
+                        match ls_client.set(latitude, longitude).await {
+                            Ok(()) => { let _ = reply.send(Ok(())); }
+                            Err(err) => {
+                                let _ = reply.send(Err(format!("Location update failed: {err}")));
+                                break;
+                            }
+                        }
+                    }
+                    Some(SessionCommand::Stop { reply }) => {
+                        let res = ls_client.clear().await.map_err(|e| format!("Location clear failed: {e}"));
+                        let _ = reply.send(res);
+                        break;
+                    }
+                    None => {
+                        let _ = ls_client.clear().await;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
+async fn probe_async(host_spec: String, parsed: ParsedPairing) -> Value {
+    let (addr, rp_ports) = match parse_host_target(&host_spec) {
         Ok(v) => v,
         Err(msg) => {
             return json!({
@@ -151,11 +560,68 @@ async fn probe_async(host_ip: String, pairing_file: PairingFile) -> Value {
         }
     };
 
+    let mut rp_error: Option<(String, String)> = None;
+    if let Some(rp_file) = parsed.rp.clone() {
+        match connect_remote_pairing_tunnel(addr, &rp_ports, rp_file).await {
+            Ok(tun) => {
+                let rp_port = tun.rp_port;
+                let _rp_keepalive = tun.rp_client;
+                match probe_dvt_over_adapter(tun.adapter, tun.rsd_port).await {
+                    Ok(()) => {
+                        return json!({
+                            "ok": true,
+                            "mode": "remote_pairing_dvt",
+                            "code": "OK",
+                            "detail": format!("LocalDevVPN ({addr}:{rp_port}) + RemotePairing DVT LocationSimulation ready"),
+                        });
+                    }
+                    Err((code, err)) => {
+                        return json!({
+                            "ok": false,
+                            "code": code,
+                            "error": err,
+                        });
+                    }
+                }
+            }
+            Err((code, msg)) => {
+                if code == "RP_PAIR_VERIFY_FAILED" || parsed.lockdown.is_none() {
+                    return json!({
+                        "ok": false,
+                        "code": code,
+                        "error": msg,
+                    });
+                }
+                rp_error = Some((code, msg));
+            }
+        }
+    }
+
+    let lockdown_file = match parsed.lockdown {
+        Some(pf) => pf,
+        None => {
+            let (code, err) = rp_error.unwrap_or_else(|| {
+                (
+                    "INVALID_PAIRING".to_string(),
+                    "No usable pairing record.".to_string(),
+                )
+            });
+            return json!({"ok": false, "code": code, "error": err});
+        }
+    };
+
+    let provider = build_provider(addr, lockdown_file);
+
     if let Err((code, msg)) = check_lockdown_tcp(addr).await {
+        let combined = if let Some((_, rp_msg)) = rp_error {
+            format!("{rp_msg} | Lockdown fallback: {msg}")
+        } else {
+            msg
+        };
         return json!({
             "ok": false,
             "code": code,
-            "error": msg,
+            "error": combined,
         });
     }
 
@@ -172,76 +638,42 @@ async fn probe_async(host_ip: String, pairing_file: PairingFile) -> Value {
                     });
                 }
             };
-            let mut adapter = adapter.to_async_handle();
-            let stream = match adapter.connect(rsd_port).await {
-                Ok(s) => s,
-                Err(err) => {
-                    return json!({
-                        "ok": false,
-                        "code": "RSD_CONNECT_FAILED",
-                        "error": format!("RSD tunnel connect failed: {err}"),
-                    });
-                }
-            };
-            let mut handshake = match RsdHandshake::new(stream).await {
-                Ok(h) => h,
-                Err(err) => {
-                    return json!({
-                        "ok": false,
-                        "code": "RSD_HANDSHAKE_FAILED",
-                        "error": format!("RSD handshake failed: {err}"),
-                    });
-                }
-            };
-            let mut remote = match RemoteServerClient::connect_rsd(&mut adapter, &mut handshake).await {
-                Ok(r) => r,
-                Err(err) => {
-                    return json!({
-                        "ok": false,
-                        "code": "DVT_CONNECT_FAILED",
-                        "error": format!("DVT RemoteServer connect failed (ensure Developer Mode is ON): {err}"),
-                    });
-                }
-            };
-            if let Err(err) = remote.read_message(0).await {
-                return json!({
-                    "ok": false,
-                    "code": "DVT_HELLO_FAILED",
-                    "error": format!("DVT initial handshake failed: {err}"),
-                });
-            }
-            match LocationSimulationClient::new(&mut remote).await {
-                Ok(_) => json!({
+            match probe_dvt_over_adapter(adapter, rsd_port).await {
+                Ok(()) => json!({
                     "ok": true,
                     "mode": "dvt_rsd",
                     "code": "OK",
-                    "detail": format!("LocalDevVPN ({host_ip}) + CoreDeviceProxy DVT LocationSimulation ready"),
+                    "detail": format!("LocalDevVPN ({addr}) + CoreDeviceProxy DVT LocationSimulation ready"),
                 }),
-                Err(err) => json!({
+                Err((code, err)) => json!({
                     "ok": false,
-                    "code": "DVT_CHANNEL_FAILED",
-                    "error": format!("Failed to open LocationSimulation channel: {err}"),
+                    "code": code,
+                    "error": err,
                 }),
             }
         }
-        Ok(Err(_proxy_err)) => match timeout(Duration::from_secs(8), LocationSimulationService::connect(&provider)).await {
-            Ok(Ok(_legacy)) => json!({
-                "ok": true,
-                "mode": "legacy_lockdown",
-                "code": "OK",
-                "detail": format!("LocalDevVPN ({host_ip}) + iOS 16 com.apple.dt.simulatelocation ready"),
-            }),
-            Ok(Err(err)) => json!({
-                "ok": false,
-                "code": "SERVICE_UNAVAILABLE",
-                "error": format!("Could not connect to CoreDeviceProxy or simulatelocation ({err}). Check pairing file & Developer Mode."),
-            }),
-            Err(_) => json!({
-                "ok": false,
-                "code": "TIMEOUT",
-                "error": "Timed out probing iOS Developer location service.",
-            }),
-        },
+        Ok(Err(proxy_err)) => {
+            match timeout(Duration::from_secs(8), LocationSimulationService::connect(&provider)).await {
+                Ok(Ok(_legacy)) => json!({
+                    "ok": true,
+                    "mode": "legacy_lockdown",
+                    "code": "OK",
+                    "detail": format!("LocalDevVPN ({addr}) + iOS 16 com.apple.dt.simulatelocation ready"),
+                }),
+                Ok(Err(legacy_err)) => json!({
+                    "ok": false,
+                    "code": "SERVICE_UNAVAILABLE",
+                    "error": format!(
+                        "Lockdown probe failed (CoreDeviceProxy: {proxy_err}; legacy simulatelocation: {legacy_err}). On iOS 26.4+/27, Apple blocks Lockdown port 62078 over LocalDevVPN — import an .rppairing (Remote Pairing) file instead."
+                    ),
+                }),
+                Err(_) => json!({
+                    "ok": false,
+                    "code": "TIMEOUT",
+                    "error": format!("Timed out probing iOS Developer location service (CoreDeviceProxy failed: {proxy_err})."),
+                }),
+            }
+        }
         Err(_) => json!({
             "ok": false,
             "code": "TIMEOUT",
@@ -251,14 +683,14 @@ async fn probe_async(host_ip: String, pairing_file: PairingFile) -> Value {
 }
 
 async fn run_session_loop(
-    host_ip: String,
-    pairing_file: PairingFile,
+    host_spec: String,
+    parsed: ParsedPairing,
     initial_lat: f64,
     initial_lon: f64,
     init_tx: oneshot::Sender<Result<String, (String, String)>>,
     mut cmd_rx: mpsc::Receiver<SessionCommand>,
 ) {
-    let (addr, provider) = match build_provider(&host_ip, pairing_file) {
+    let (addr, rp_ports) = match parse_host_target(&host_spec) {
         Ok(v) => v,
         Err(msg) => {
             let _ = init_tx.send(Err(("INVALID_HOST".to_string(), msg)));
@@ -266,167 +698,142 @@ async fn run_session_loop(
         }
     };
 
-    if let Err(err_tuple) = check_lockdown_tcp(addr).await {
-        let _ = init_tx.send(Err(err_tuple));
+    let mut rp_error: Option<(String, String)> = None;
+    if let Some(rp_file) = parsed.rp.clone() {
+        match connect_remote_pairing_tunnel(addr, &rp_ports, rp_file).await {
+            Ok(tun) => {
+                run_dvt_session_loop(
+                    tun.adapter,
+                    tun.rsd_port,
+                    "remote_pairing_dvt".to_string(),
+                    initial_lat,
+                    initial_lon,
+                    init_tx,
+                    cmd_rx,
+                    Some(tun.rp_client),
+                )
+                .await;
+                return;
+            }
+            Err((code, msg)) => {
+                if code == "RP_PAIR_VERIFY_FAILED" || parsed.lockdown.is_none() {
+                    let _ = init_tx.send(Err((code, msg)));
+                    return;
+                }
+                rp_error = Some((code, msg));
+            }
+        }
+    }
+
+    let lockdown_file = match parsed.lockdown {
+        Some(pf) => pf,
+        None => {
+            let err_tuple = rp_error.unwrap_or_else(|| {
+                (
+                    "INVALID_PAIRING".to_string(),
+                    "No usable pairing record.".to_string(),
+                )
+            });
+            let _ = init_tx.send(Err(err_tuple));
+            return;
+        }
+    };
+
+    let provider = build_provider(addr, lockdown_file);
+
+    if let Err((code, msg)) = check_lockdown_tcp(addr).await {
+        let combined = if let Some((_, rp_msg)) = rp_error {
+            format!("{rp_msg} | Lockdown fallback: {msg}")
+        } else {
+            msg
+        };
+        let _ = init_tx.send(Err((code, combined)));
         return;
     }
 
-    if let Ok(Ok(proxy)) = timeout(Duration::from_secs(12), CoreDeviceProxy::connect(&provider)).await {
-        let rsd_port = proxy.tunnel_info().server_rsd_port;
-        let adapter = match proxy.create_software_tunnel() {
-            Ok(a) => a,
-            Err(err) => {
-                let _ = init_tx.send(Err((
-                    "TUNNEL_ERROR".to_string(),
-                    format!("Software tunnel init failed: {err}"),
-                )));
-                return;
-            }
-        };
-        let mut adapter = adapter.to_async_handle();
-        let stream = match adapter.connect(rsd_port).await {
-            Ok(s) => s,
-            Err(err) => {
-                let _ = init_tx.send(Err((
-                    "RSD_CONNECT_FAILED".to_string(),
-                    format!("RSD port connect failed: {err}"),
-                )));
-                return;
-            }
-        };
-        let mut handshake = match RsdHandshake::new(stream).await {
-            Ok(h) => h,
-            Err(err) => {
-                let _ = init_tx.send(Err((
-                    "RSD_HANDSHAKE_FAILED".to_string(),
-                    format!("RSD handshake failed: {err}"),
-                )));
-                return;
-            }
-        };
-        let mut remote = match RemoteServerClient::connect_rsd(&mut adapter, &mut handshake).await {
-            Ok(r) => r,
-            Err(err) => {
-                let _ = init_tx.send(Err((
-                    "DVT_CONNECT_FAILED".to_string(),
-                    format!("DVT connect failed (check Developer Mode): {err}"),
-                )));
-                return;
-            }
-        };
-        if let Err(err) = remote.read_message(0).await {
-            let _ = init_tx.send(Err((
-                "DVT_HELLO_FAILED".to_string(),
-                format!("DVT handshake read failed: {err}"),
-            )));
-            return;
-        }
-        let mut ls_client = match LocationSimulationClient::new(&mut remote).await {
-            Ok(c) => c,
-            Err(err) => {
-                let _ = init_tx.send(Err((
-                    "DVT_CHANNEL_FAILED".to_string(),
-                    format!("LocationSimulation channel open failed: {err}"),
-                )));
-                return;
-            }
-        };
-
-        if let Err(err) = ls_client.set(initial_lat, initial_lon).await {
-            let _ = init_tx.send(Err((
-                "SET_FAILED".to_string(),
-                format!("LocationSimulation set failed: {err}"),
-            )));
-            return;
-        }
-
-        let _ = init_tx.send(Ok("dvt_rsd".to_string()));
-
-        let mut current_lat = initial_lat;
-        let mut current_lon = initial_lon;
-        let mut keepalive = interval(Duration::from_secs(5));
-        keepalive.tick().await;
-
-        loop {
-            tokio::select! {
-                _ = keepalive.tick() => {
-                    if ls_client.set(current_lat, current_lon).await.is_err() {
-                        break;
-                    }
+    match timeout(Duration::from_secs(12), CoreDeviceProxy::connect(&provider)).await {
+        Ok(Ok(proxy)) => {
+            let rsd_port = proxy.tunnel_info().server_rsd_port;
+            let adapter = match proxy.create_software_tunnel() {
+                Ok(a) => a,
+                Err(err) => {
+                    let _ = init_tx.send(Err((
+                        "TUNNEL_ERROR".to_string(),
+                        format!("Software tunnel init failed: {err}"),
+                    )));
+                    return;
                 }
-                maybe_cmd = cmd_rx.recv() => {
-                    match maybe_cmd {
-                        Some(SessionCommand::Update { latitude, longitude, reply }) => {
-                            current_lat = latitude;
-                            current_lon = longitude;
-                            match ls_client.set(latitude, longitude).await {
-                                Ok(()) => { let _ = reply.send(Ok(())); }
-                                Err(err) => {
-                                    let _ = reply.send(Err(format!("Location update failed: {err}")));
-                                    break;
+            };
+            run_dvt_session_loop(
+                adapter,
+                rsd_port,
+                "dvt_rsd".to_string(),
+                initial_lat,
+                initial_lon,
+                init_tx,
+                cmd_rx,
+                None,
+            )
+            .await;
+            return;
+        }
+        Ok(Err(proxy_err)) => {
+            match timeout(Duration::from_secs(10), LocationSimulationService::connect(&provider)).await {
+                Ok(Ok(mut legacy_client)) => {
+                    let lat_s = format!("{initial_lat:.7}");
+                    let lon_s = format!("{initial_lon:.7}");
+                    if let Err(err) = legacy_client.set(&lat_s, &lon_s).await {
+                        let _ = init_tx.send(Err((
+                            "LEGACY_SET_FAILED".to_string(),
+                            format!("Legacy simulatelocation set failed: {err}"),
+                        )));
+                        return;
+                    }
+
+                    let _ = init_tx.send(Ok("legacy_lockdown".to_string()));
+                    while let Some(cmd) = cmd_rx.recv().await {
+                        match cmd {
+                            SessionCommand::Update { latitude, longitude, reply } => {
+                                let ls = format!("{latitude:.7}");
+                                let ns = format!("{longitude:.7}");
+                                match legacy_client.set(&ls, &ns).await {
+                                    Ok(()) => { let _ = reply.send(Ok(())); }
+                                    Err(err) => {
+                                        let _ = reply.send(Err(format!("Legacy location update failed: {err}")));
+                                        break;
+                                    }
                                 }
                             }
-                        }
-                        Some(SessionCommand::Stop { reply }) => {
-                            let res = ls_client.clear().await.map_err(|e| format!("Location clear failed: {e}"));
-                            let _ = reply.send(res);
-                            break;
-                        }
-                        None => {
-                            let _ = ls_client.clear().await;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        return;
-    }
-
-    match timeout(Duration::from_secs(10), LocationSimulationService::connect(&provider)).await {
-        Ok(Ok(mut legacy_client)) => {
-            let lat_s = format!("{initial_lat:.7}");
-            let lon_s = format!("{initial_lon:.7}");
-            if let Err(err) = legacy_client.set(&lat_s, &lon_s).await {
-                let _ = init_tx.send(Err((
-                    "LEGACY_SET_FAILED".to_string(),
-                    format!("Legacy simulatelocation set failed: {err}"),
-                )));
-                return;
-            }
-
-            let _ = init_tx.send(Ok("legacy_lockdown".to_string()));
-            while let Some(cmd) = cmd_rx.recv().await {
-                match cmd {
-                    SessionCommand::Update { latitude, longitude, reply } => {
-                        let ls = format!("{latitude:.7}");
-                        let ns = format!("{longitude:.7}");
-                        match legacy_client.set(&ls, &ns).await {
-                            Ok(()) => { let _ = reply.send(Ok(())); }
-                            Err(err) => {
-                                let _ = reply.send(Err(format!("Legacy location update failed: {err}")));
+                            SessionCommand::Stop { reply } => {
+                                let res = legacy_client.clear().await.map_err(|e| format!("Legacy clear failed: {e}"));
+                                let _ = reply.send(res);
                                 break;
                             }
                         }
                     }
-                    SessionCommand::Stop { reply } => {
-                        let res = legacy_client.clear().await.map_err(|e| format!("Legacy clear failed: {e}"));
-                        let _ = reply.send(res);
-                        break;
-                    }
+                }
+                Ok(Err(legacy_err)) => {
+                    let _ = init_tx.send(Err((
+                        "SERVICE_UNAVAILABLE".to_string(),
+                        format!(
+                            "Lockdown connection failed (CoreDeviceProxy: {proxy_err}; legacy simulatelocation: {legacy_err}). On iOS 26.4+/27, Apple blocks Lockdown port 62078 over LocalDevVPN — import an .rppairing (Remote Pairing) file instead."
+                        ),
+                    )));
+                }
+                Err(_) => {
+                    let _ = init_tx.send(Err((
+                        "TIMEOUT".to_string(),
+                        format!(
+                            "Timed out establishing on-device tunnel over LocalDevVPN (CoreDeviceProxy failed: {proxy_err})."
+                        ),
+                    )));
                 }
             }
-        }
-        Ok(Err(err)) => {
-            let _ = init_tx.send(Err((
-                "SERVICE_UNAVAILABLE".to_string(),
-                format!("Failed to connect CoreDeviceProxy or simulatelocation: {err}. Verify pairing file & Developer Mode."),
-            )));
         }
         Err(_) => {
             let _ = init_tx.send(Err((
                 "TIMEOUT".to_string(),
-                "Timed out establishing on-device tunnel over LocalDevVPN.".to_string(),
+                "Timed out connecting to CoreDeviceProxy over LocalDevVPN.".to_string(),
             )));
         }
     }
@@ -435,11 +842,13 @@ async fn run_session_loop(
 #[no_mangle]
 pub extern "C" fn layloc_tunnel_validate_pairing(bytes: *const u8, len: usize) -> *mut c_char {
     ffi_json_guard(|| match parse_pairing_bytes(bytes, len) {
-        Ok(pf) => json!({
+        Ok(parsed) => json!({
             "ok": true,
-            "udid": pf.udid,
-            "host_id": pf.host_id,
-            "system_buid": pf.system_buid,
+            "mode": parsed.kind_label(),
+            "udid": parsed.udid(),
+            "identifier": parsed.identifier(),
+            "host_id": parsed.host_id(),
+            "system_buid": parsed.system_buid(),
         }),
         Err(err) => json!({
             "ok": false,
@@ -477,12 +886,16 @@ pub extern "C" fn layloc_tunnel_start_or_update(
             Ok(h) => h,
             Err(err) => return json!({"ok": false, "code": "INVALID_HOST", "error": err}),
         };
+        let (addr, _rp_ports) = match parse_host_target(&host) {
+            Ok(v) => v,
+            Err(err) => return json!({"ok": false, "code": "INVALID_HOST", "error": err}),
+        };
 
-        let existing_tx = {
+        let existing = {
             let mut guard = active_session().lock().unwrap_or_else(|e| e.into_inner());
             if let Some(sess) = guard.as_ref() {
-                if sess.host_ip == host {
-                    Some(sess.cmd_tx.clone())
+                if sess.addr == addr {
+                    Some((sess.cmd_tx.clone(), sess.mode.clone()))
                 } else {
                     let old = guard.take();
                     drop(old);
@@ -493,7 +906,7 @@ pub extern "C" fn layloc_tunnel_start_or_update(
             }
         };
 
-        if let Some(tx) = existing_tx {
+        if let Some((tx, mode)) = existing {
             let updated = runtime().block_on(async move {
                 let (reply_tx, reply_rx) = oneshot::channel();
                 if tx
@@ -517,7 +930,7 @@ pub extern "C" fn layloc_tunnel_start_or_update(
                 Some(Ok(())) => {
                     return json!({
                         "ok": true,
-                        "mode": "dvt_rsd",
+                        "mode": mode,
                         "code": "OK",
                     });
                 }
@@ -559,11 +972,12 @@ pub extern "C" fn layloc_tunnel_start_or_update(
             });
         }
 
-        match runtime().block_on(async move { timeout(Duration::from_secs(18), init_rx).await }) {
+        match runtime().block_on(async move { timeout(Duration::from_secs(25), init_rx).await }) {
             Ok(Ok(Ok(mode))) => {
                 let mut guard = active_session().lock().unwrap_or_else(|e| e.into_inner());
                 *guard = Some(ActiveSession {
-                    host_ip: host,
+                    addr,
+                    mode: mode.clone(),
                     cmd_tx,
                 });
                 json!({
@@ -677,5 +1091,33 @@ mod tests {
         let bad_json = unsafe { take_c_json(bad_ptr) };
         assert_eq!(bad_json["ok"], Value::Bool(false));
         assert_eq!(bad_json["code"], Value::String("INVALID_PAIRING".to_string()));
+    }
+
+    #[test]
+    fn validate_pairing_accepts_generated_rppairing_plist() {
+        let rp = RpPairingFile::generate("LayLoc-Test");
+        let expected_id = rp.identifier.clone();
+        let bytes = rp.to_bytes();
+
+        let ptr = layloc_tunnel_validate_pairing(bytes.as_ptr(), bytes.len());
+        let parsed = unsafe { take_c_json(ptr) };
+        assert_eq!(parsed["ok"], Value::Bool(true));
+        assert_eq!(parsed["mode"], Value::String("remote_pairing".to_string()));
+        assert_eq!(parsed["identifier"], Value::String(expected_id));
+    }
+
+    #[test]
+    fn parse_host_target_parses_default_single_and_multi_ports() {
+        let (addr1, ports1) = parse_host_target("10.7.0.1").unwrap();
+        assert_eq!(addr1, "10.7.0.1".parse::<IpAddr>().unwrap());
+        assert_eq!(ports1, vec![49152]);
+
+        let (addr2, ports2) = parse_host_target("10.7.0.1:51234").unwrap();
+        assert_eq!(addr2, "10.7.0.1".parse::<IpAddr>().unwrap());
+        assert_eq!(ports2, vec![51234, 49152]);
+
+        let (addr3, ports3) = parse_host_target("10.7.0.1:51234, 49152, 51234").unwrap();
+        assert_eq!(addr3, "10.7.0.1".parse::<IpAddr>().unwrap());
+        assert_eq!(ports3, vec![51234, 49152]);
     }
 }

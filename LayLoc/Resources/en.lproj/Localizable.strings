@@ -186,13 +186,13 @@
 "pair.local.section_title" = "No-PC Standalone (LocalDevVPN)";
 "pair.local.connected" = "Device Pairing File Ready";
 "pair.local.missing" = "Pairing File Not Imported";
-"pair.local.import_button" = "Import Pairing File (.mobiledevicepairing)";
+"pair.local.import_button" = "Import Pairing File (.rppairing / .mobiledevicepairing)";
 "pair.local.probe_button" = "Test LocalDevVPN Connection (10.7.0.1)";
 "pair.local.remove_button" = "Remove Pairing File";
-"pair.local.guide" = "1. Turn ON LocalDevVPN (or StosVPN) on your iPhone.\n2. Import your .mobiledevicepairing / .plist file once — afterwards you can simulate location anywhere without a computer.";
+"pair.local.guide" = "1. Turn ON Wi-Fi and LocalDevVPN (or StosVPN) on your iPhone.\n2. Import your .rppairing (recommended for iOS 26.4+/27, generated with idevice_pair) or .mobiledevicepairing / .plist file once — afterwards you can simulate location anywhere without a computer.";
 "pair.local.host_label" = "Tunnel Loopback IP (default 10.7.0.1)";
-"pair.local.error.no_file" = "Please import a valid .mobiledevicepairing file first.";
-"pair.local.error.invalid_file" = "Selected file is not a valid Apple device pairing record (.mobiledevicepairing / .plist).";
+"pair.local.error.no_file" = "Please import a valid .rppairing or .mobiledevicepairing file first.";
+"pair.local.error.invalid_file" = "Selected file is not a valid Apple device pairing record (.rppairing / .mobiledevicepairing / .plist).";
 "pair.local.pc_fallback" = "Or use Companion PC Bridge (Optional)";
 
 "trajectory.more_options" = "More Route Options";

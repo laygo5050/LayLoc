@@ -10,11 +10,21 @@ public struct PairingValidationResult: Sendable {
     public let ok: Bool
     public let udid: String?
     public let error: String?
+    public let mode: String?
+    public let identifier: String?
 
-    public init(ok: Bool, udid: String?, error: String?) {
+    public init(
+        ok: Bool,
+        udid: String?,
+        error: String?,
+        mode: String? = nil,
+        identifier: String? = nil
+    ) {
         self.ok = ok
         self.udid = udid
         self.error = error
+        self.mode = mode
+        self.identifier = identifier
     }
 }
 
@@ -25,6 +35,71 @@ private struct RustTunnelResponse: Decodable {
     let error: String?
     let detail: String?
     let udid: String?
+    let identifier: String?
+}
+
+private final class RemotePairingBonjourResolver: NSObject, NetServiceBrowserDelegate, NetServiceDelegate, @unchecked Sendable {
+    private let browser = NetServiceBrowser()
+    private var services: [NetService] = []
+    private var discoveredPorts: [Int] = []
+    private var continuation: CheckedContinuation<[Int], Never>?
+    private var finished = false
+
+    static func discoverPorts(timeoutSeconds: TimeInterval = 0.9) async -> [Int] {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async {
+                let resolver = RemotePairingBonjourResolver(continuation: continuation)
+                resolver.start(timeoutSeconds: timeoutSeconds)
+            }
+        }
+    }
+
+    private init(continuation: CheckedContinuation<[Int], Never>) {
+        self.continuation = continuation
+        super.init()
+    }
+
+    private func start(timeoutSeconds: TimeInterval) {
+        browser.delegate = self
+        browser.searchForServices(ofType: "_remotepairing._tcp.", inDomain: "local.")
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeoutSeconds) { [weak self] in
+            self?.finish()
+        }
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        browser.stop()
+        browser.delegate = nil
+        for svc in services {
+            svc.stop()
+            svc.delegate = nil
+        }
+        services.removeAll()
+        let result = discoveredPorts
+        let cont = continuation
+        continuation = nil
+        cont?.resume(returning: result)
+    }
+
+    func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
+        guard !finished else { return }
+        services.append(service)
+        service.delegate = self
+        service.resolve(withTimeout: 0.7)
+    }
+
+    func netServiceBrowser(_ browser: NetServiceBrowser, didNotSearch errorDict: [String: NSNumber]) {
+        finish()
+    }
+
+    func netServiceDidResolveAddress(_ sender: NetService) {
+        guard !finished else { return }
+        if sender.port > 0, !discoveredPorts.contains(sender.port) {
+            discoveredPorts.append(sender.port)
+        }
+    }
 }
 
 @MainActor
@@ -77,16 +152,27 @@ public final class LocalTunnelDVTEngine: LocationSimulationEngine {
             return String(cString: cPtr)
         }
         if let decoded = Self.decodeResponse(jsonStr) {
-            return PairingValidationResult(ok: decoded.ok, udid: decoded.udid, error: decoded.error)
+            return PairingValidationResult(
+                ok: decoded.ok,
+                udid: decoded.udid,
+                error: decoded.error,
+                mode: decoded.mode,
+                identifier: decoded.identifier
+            )
         }
         return PairingValidationResult(ok: false, udid: nil, error: "Failed to parse validation response.")
         #else
-        if let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
-           plist["HostCertificate"] != nil || plist["DeviceCertificate"] != nil || plist["HostID"] != nil {
-            let udid = plist["UDID"] as? String
-            return PairingValidationResult(ok: true, udid: udid, error: nil)
+        if let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] {
+            let hasLockdown = plist["HostCertificate"] != nil || plist["DeviceCertificate"] != nil || plist["HostID"] != nil
+            let hasRP = plist["public_key"] != nil && plist["private_key"] != nil && plist["identifier"] != nil
+            if hasLockdown || hasRP {
+                let udid = plist["UDID"] as? String
+                let identifier = plist["identifier"] as? String
+                let mode = (hasRP && hasLockdown) ? "dual" : (hasRP ? "remote_pairing" : "lockdown")
+                return PairingValidationResult(ok: true, udid: udid, error: nil, mode: mode, identifier: identifier)
+            }
         }
-        return PairingValidationResult(ok: false, udid: nil, error: "Invalid mobiledevicepairing plist format.")
+        return PairingValidationResult(ok: false, udid: nil, error: "Invalid mobiledevicepairing / rppairing plist format.")
         #endif
     }
 
@@ -134,7 +220,7 @@ public final class LocalTunnelDVTEngine: LocationSimulationEngine {
         checks.append("Pairing file valid (UDID=\(validation.udid ?? "present"))")
 
         #if canImport(LayLocDeviceTunnel)
-        let host = tunnelHostIP
+        let host = await Self.effectiveHostTarget(baseHostIP: tunnelHostIP, pairingData: pairingData)
         let rawJson = await Self.callNativeProbe(hostIP: host, pairingData: pairingData)
         guard let res = Self.decodeResponse(rawJson) else {
             return EngineSelfTestReport(
@@ -181,7 +267,7 @@ public final class LocalTunnelDVTEngine: LocationSimulationEngine {
         }
 
         #if canImport(LayLocDeviceTunnel)
-        let host = tunnelHostIP
+        let host = await Self.effectiveHostTarget(baseHostIP: tunnelHostIP, pairingData: pairingData)
         let rawJson = await Self.callNativeStartOrUpdate(
             hostIP: host,
             pairingData: pairingData,
@@ -212,6 +298,27 @@ public final class LocalTunnelDVTEngine: LocationSimulationEngine {
         state = .failed(err)
         throw EngineFailure.structured(err)
         #endif
+    }
+
+    private nonisolated static func effectiveHostTarget(baseHostIP: String, pairingData: Data) async -> String {
+        let clean = baseHostIP.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = clean.isEmpty ? "10.7.0.1" : clean
+        if base.contains(":") {
+            return base
+        }
+        let validation = validatePairingRecord(pairingData)
+        guard validation.mode == "remote_pairing" || validation.mode == "dual" else {
+            return base
+        }
+        let discovered = await RemotePairingBonjourResolver.discoverPorts(timeoutSeconds: 0.9)
+        var ports: [Int] = [49152]
+        for p in discovered where p > 0 && !ports.contains(p) {
+            ports.append(p)
+        }
+        if ports.count == 1 {
+            return base
+        }
+        return "\(base):\(ports.map(String.init).joined(separator: ","))"
     }
 
     private nonisolated static func decodeResponse(_ json: String) -> RustTunnelResponse? {

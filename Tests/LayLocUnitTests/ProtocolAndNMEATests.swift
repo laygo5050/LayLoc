@@ -42,4 +42,18 @@ final class ProtocolAndNMEATests: XCTestCase {
         let res = LocalTunnelDVTEngine.validatePairingRecord(Data("invalid".utf8))
         XCTAssertFalse(res.ok)
     }
+
+    @MainActor
+    func testLocalTunnelAcceptsRemotePairingPlistFormat() throws {
+        let dict: [String: Any] = [
+            "public_key": Data(repeating: 0x11, count: 32),
+            "private_key": Data(repeating: 0x22, count: 32),
+            "identifier": "LayLoc-RP-Test-UUID",
+        ]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
+        let res = LocalTunnelDVTEngine.validatePairingRecord(plistData)
+        XCTAssertTrue(res.ok, "Expected valid .rppairing plist to be accepted, got error: \(res.error ?? "nil")")
+        XCTAssertEqual(res.mode, "remote_pairing")
+        XCTAssertEqual(res.identifier, "LayLoc-RP-Test-UUID")
+    }
 }

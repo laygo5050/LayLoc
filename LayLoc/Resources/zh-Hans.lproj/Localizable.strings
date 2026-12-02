@@ -186,13 +186,13 @@
 "pair.local.section_title" = "无需电脑 · 本机配对（LocalDevVPN）";
 "pair.local.connected" = "已导入本机配对文件";
 "pair.local.missing" = "尚未导入配对文件";
-"pair.local.import_button" = "导入配对文件 (.mobiledevicepairing)";
+"pair.local.import_button" = "导入配对文件 (.rppairing / .mobiledevicepairing)";
 "pair.local.probe_button" = "检测 LocalDevVPN 连接 (10.7.0.1)";
 "pair.local.remove_button" = "移除本机配对文件";
-"pair.local.guide" = "1. 打开手机上的 LocalDevVPN（或 StosVPN）开启本地回环开关\n2. 只需导入一次你从电脑导出的 .mobiledevicepairing / .plist 文件，以后出门彻底不用连电脑即可全球定位";
+"pair.local.guide" = "1. 确保手机已连接 Wi-Fi，并打开 LocalDevVPN（或 StosVPN）开启本地回环开关\n2. 导入一次配对文件（iOS 26.4+/27 请使用 idevice_pair 生成的 .rppairing；iOS 16–26.3 可用 .mobiledevicepairing / .plist），之后出门无需连电脑即可定位";
 "pair.local.host_label" = "回环地址（默认 10.7.0.1）";
-"pair.local.error.no_file" = "请先导入本机配对文件（.mobiledevicepairing）。";
-"pair.local.error.invalid_file" = "所选文件不是有效的 Apple 设备配对文件（.mobiledevicepairing / .plist）。";
+"pair.local.error.no_file" = "请先导入本机配对文件（.rppairing 或 .mobiledevicepairing）。";
+"pair.local.error.invalid_file" = "所选文件不是有效的 Apple 设备配对文件（.rppairing / .mobiledevicepairing / .plist）。";
 "pair.local.pc_fallback" = "或使用「连电脑桥接」方式（备用）";
 
 "trajectory.more_options" = "更多路线选项";

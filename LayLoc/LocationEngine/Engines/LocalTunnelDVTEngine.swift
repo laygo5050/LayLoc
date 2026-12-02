@@ -53,7 +53,7 @@ public final class LocalTunnelDVTEngine: LocationSimulationEngine {
 
     public init() {}
 
-    public static var isNativeTunnelLinked: Bool {
+    nonisolated public static var isNativeTunnelLinked: Bool {
         #if canImport(LayLocDeviceTunnel)
         return true
         #else
@@ -61,7 +61,7 @@ public final class LocalTunnelDVTEngine: LocationSimulationEngine {
         #endif
     }
 
-    public static func validatePairingRecord(_ data: Data) -> PairingValidationResult {
+    nonisolated public static func validatePairingRecord(_ data: Data) -> PairingValidationResult {
         guard !data.isEmpty else {
             return PairingValidationResult(ok: false, udid: nil, error: "Empty pairing file.")
         }

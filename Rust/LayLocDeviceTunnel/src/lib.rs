@@ -510,9 +510,19 @@ pub extern "C" fn layloc_tunnel_start_or_update(
     let (init_tx, init_rx) = oneshot::channel();
     let (cmd_tx, cmd_rx) = mpsc::channel(32);
     let host_clone = host.clone();
-    runtime().spawn(async move {
-        run_session_loop(host_clone, pairing, latitude, longitude, init_tx, cmd_rx).await;
-    });
+    std::thread::Builder::new()
+        .name("layloc-tunnel-session".to_string())
+        .spawn(move || {
+            runtime().block_on(run_session_loop(
+                host_clone,
+                pairing,
+                latitude,
+                longitude,
+                init_tx,
+                cmd_rx,
+            ));
+        })
+        .ok();
 
     match runtime().block_on(timeout(Duration::from_secs(18), init_rx)) {
         Ok(Ok(Ok(mode))) => {

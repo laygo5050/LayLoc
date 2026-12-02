@@ -12,8 +12,8 @@
     },
     {
       "path": "LayLoc-source-v1.0.0.zip",
-      "size_bytes": 220898,
-      "sha256": "d140fdf7b49f26f8de2d8a3ef0f1d645a267ceb5e4b029daad795bb59cf8ad4b"
+      "size_bytes": 220915,
+      "sha256": "a380c108ce341e2001764605f21b53b2b50fdb1f6e6a425a67f5178fc5456301"
     },
     {
       "path": "LayLocBridge-v1.0.0.zip",
@@ -33,7 +33,7 @@
     {
       "path": "reports/pytest_report.txt",
       "size_bytes": 5590,
-      "sha256": "675598f29de61fc11e5940f2796e8886545945f8831f0b29f2e510ab42713878"
+      "sha256": "99ef38450e18e1d1a2b5c515d9f00d1e23db642689d9041cc93df9642bc4006d"
     },
     {
       "path": "reports/SECURITY.md",

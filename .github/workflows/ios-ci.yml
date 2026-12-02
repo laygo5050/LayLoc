@@ -37,7 +37,9 @@ jobs:
         with:
           targets: aarch64-apple-ios,x86_64-apple-ios
       - name: Build Rust LayLocDeviceTunnel XCFramework
-        run: bash Build/build_rust_xcframework.sh | tee build-output/logs/rust_xcframework.log
+        run: |
+          set -o pipefail
+          bash Build/build_rust_xcframework.sh 2>&1 | tee build-output/logs/rust_xcframework.log
       - name: Install XcodeGen & Generate Project
         run: |
           brew install xcodegen
@@ -99,7 +101,7 @@ jobs:
           lines = []
           for p in sorted(pathlib.Path("build-output/logs").glob("*.log")):
               for line in p.read_text(errors="replace").splitlines():
-                  if re.search(r"(: error:|XCTAssert|\*\* TEST FAILED \*\*|\*\* BUILD FAILED \*\*|failed \(\d)", line):
+                  if re.search(r"(: error:|^error(\[|:)|XCTAssert|\*\* TEST FAILED \*\*|\*\* BUILD FAILED \*\*|failed \(\d)", line):
                       lines.append(f"{p.name}: {line.strip()}")
           for entry in lines[:25]:
               safe = entry.replace("%", "%25").replace("\r", "").replace("\n", " ")

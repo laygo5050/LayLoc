@@ -62,4 +62,31 @@ final class RouteStorageSecurityTests: XCTestCase {
         XCTAssertFalse(clean.contains("secret_token_xyz"))
         XCTAssertFalse(clean.contains("ABC"))
     }
+
+    func testTrajectorySmoothTurnDecelerationAroundCorner() throws {
+        // 3-point 90-degree L-shaped route (~50m east, then ~50m north)
+        let corner = [
+            RouteWaypoint(latitude: 31.23000, longitude: 121.47000, altitude: 10.0, name: "Start"),
+            RouteWaypoint(latitude: 31.23000, longitude: 121.47052, altitude: 10.0, name: "Corner"),
+            RouteWaypoint(latitude: 31.23045, longitude: 121.47052, altitude: 10.0, name: "End"),
+        ]
+        let engine = try XCTUnwrap(TrajectoryPlaybackEngine(points: corner, speedMps: 10.0, loopMode: .once))
+        engine.smoothTurnsEnabled = true
+        _ = engine.start()
+
+        var observedCornerDecel = false
+        var finalSnap = engine.snapshot()
+        for _ in 0..<25 {
+            finalSnap = engine.advance(deltaTime: 0.5)
+            if engine.currentSpeedMps < 9.5 {
+                XCTAssertGreaterThanOrEqual(engine.currentSpeedMps, 3.5)
+                observedCornerDecel = true
+            }
+            if finalSnap.state == .completed {
+                break
+            }
+        }
+        XCTAssertTrue(observedCornerDecel, "Expected speed deceleration near the 90-degree corner")
+        XCTAssertEqual(finalSnap.state, .completed)
+    }
 }

@@ -67,4 +67,13 @@ final class ProtocolAndNMEATests: XCTestCase {
         let target = await LocalTunnelDVTEngine.effectiveHostTarget(baseHostIP: "10.7.0.1", pairingData: plistData)
         XCTAssertTrue(target.hasPrefix("10.7.0.1"), "Expected resolved target to preserve base host IP, got \(target)")
     }
+
+    func testLocalTunnelErrorCatalogClassifiesRustErrorCodes() {
+        XCTAssertEqual(DiagnosticErrorCatalog.localTunnelError(code: "VPN_OFF", detail: "d").code, "LL-TUNNEL-VPN")
+        XCTAssertEqual(DiagnosticErrorCatalog.localTunnelError(code: "DVT_UNAVAILABLE", detail: "d").code, "LL-TUNNEL-DDI")
+        XCTAssertEqual(DiagnosticErrorCatalog.localTunnelError(code: "RP_PAIR_VERIFY_FAILED", detail: "d").code, "LL-TUNNEL-PAIR")
+        XCTAssertEqual(DiagnosticErrorCatalog.localTunnelError(code: "TIMEOUT", detail: "d").code, "LL-TUNNEL-TIME")
+        XCTAssertEqual(DiagnosticErrorCatalog.localTunnelError(code: "SERVICE_UNAVAILABLE", detail: "d").code, "LL-TUNNEL-RP")
+        XCTAssertEqual(DiagnosticErrorCatalog.localTunnelError(code: "SOMETHING_ELSE", detail: "d").code, "LL-TUNNEL-002")
+    }
 }

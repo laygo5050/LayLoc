@@ -21,6 +21,7 @@ public struct LocationHomeView: View {
     @State private var showJoystick = false
     @State private var showFavoritesQuickSheet = false
     @State private var showPairingSheet = false
+    @State private var showDiagnosticsSheet = false
 
     public init(container: AppContainer, coordinator: LocationEngineCoordinator) {
         self.container = container
@@ -97,6 +98,9 @@ public struct LocationHomeView: View {
             .sheet(isPresented: $showPairingSheet) {
                 PairingSheet(container: container)
             }
+            .sheet(isPresented: $showDiagnosticsSheet) {
+                DiagnosticsView(coordinator: coordinator, logger: container.logger)
+            }
             .sheet(isPresented: $showCoordinateSheet) {
                 CoordinateInputSheet(initial: coordinator.targetLocation) { lat, lon, alt, isGCJ02 in
                     coordinator.setTargetCoordinate(
@@ -131,9 +135,10 @@ public struct LocationHomeView: View {
     }
 
     private var searchAndStatusHeader: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
                 TextField(L10n.tr("home.search_placeholder"), text: $searchQuery)
                     .textInputAutocapitalization(.never)
@@ -158,11 +163,11 @@ public struct LocationHomeView: View {
                     }
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .liquidGlassCapsule()
 
-            HStack {
+            HStack(spacing: 8) {
                 Button {
                     showPairingSheet = true
                 } label: {
@@ -191,7 +196,31 @@ public struct LocationHomeView: View {
                     }
                 }
                 .accessibilityIdentifier("home.pair_button")
+
                 Spacer()
+
+                Menu {
+                    ForEach(MapStyleOption.allCases) { style in
+                        Button {
+                            mapStyle = style
+                        } label: {
+                            Label(L10n.tr(style.localizationKey), systemImage: mapStyle == style ? "checkmark" : "map")
+                        }
+                    }
+                } label: {
+                    GlassCircleIcon(systemName: "map")
+                }
+                .accessibilityLabel(L10n.tr("home.map_style_button"))
+
+                Button {
+                    showDiagnosticsSheet = true
+                } label: {
+                    GlassCircleIcon(
+                        systemName: "waveform.path.ecg",
+                        tint: coordinator.diagnosticSnapshot.latestError == nil ? .primary : .orange
+                    )
+                }
+                .accessibilityLabel(L10n.tr("home.diagnostics_button"))
             }
         }
     }
@@ -232,58 +261,78 @@ public struct LocationHomeView: View {
 
     private var bottomControlDeck: some View {
         GlassCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(coordinator.targetTitle)
-                            .font(.headline)
+                            .font(.headline.weight(.semibold))
                             .lineLimit(1)
-                        Text(String(format: "%.5f, %.5f", coordinator.targetLocation.latitude, coordinator.targetLocation.longitude))
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                        HStack(spacing: 6) {
+                            Text(String(format: "%.5f, %.5f", coordinator.targetLocation.latitude, coordinator.targetLocation.longitude))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                            if coordinator.engineState.isRunning,
+                               let delta = coordinator.diagnosticSnapshot.errorDeltaMeters {
+                                Text("· Δ\(GeodesicMath.formatDistance(delta))")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(delta < 50 ? .green : .orange)
+                            }
+                        }
                     }
                     Spacer()
 
                     Button { showCoordinateSheet = true } label: {
-                        Image(systemName: "slider.horizontal.3")
+                        GlassCircleIcon(systemName: "slider.horizontal.3")
                     }
-                    .buttonStyle(.bordered)
                     .accessibilityLabel(L10n.tr("coord.title"))
 
                     Button { showFavoritesQuickSheet = true } label: {
-                        Image(systemName: "star")
+                        GlassCircleIcon(systemName: "star")
                     }
-                    .buttonStyle(.bordered)
                     .accessibilityLabel(L10n.tr("favorites.segment.places"))
 
                     Button {
-                        withAnimation { showJoystick.toggle() }
-                    } label: {
-                        Image(systemName: "gamecontroller")
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(showJoystick ? .accentColor : .secondary)
-                    .accessibilityLabel(L10n.tr("joystick.title"))
-
-                    Menu {
-                        ForEach(MapStyleOption.allCases) { style in
-                            Button {
-                                mapStyle = style
-                            } label: {
-                                Label(L10n.tr(style.localizationKey), systemImage: mapStyle == style ? "checkmark" : "map")
-                            }
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                            showJoystick.toggle()
                         }
                     } label: {
-                        Image(systemName: "map")
+                        GlassCircleIcon(
+                            systemName: "gamecontroller",
+                            tint: showJoystick ? .accentColor : .primary
+                        )
                     }
-                    .buttonStyle(.bordered)
-                    .accessibilityLabel(L10n.tr("home.map_style_button"))
+                    .accessibilityLabel(L10n.tr("joystick.title"))
                 }
 
                 if case .failed(let err) = coordinator.engineState {
-                    Text("[\(err.code)] \(err.title)")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.red)
+                    Button {
+                        if err.code.hasPrefix("LL-TUNNEL") || err.code.hasPrefix("LL-BRIDGE") {
+                            showPairingSheet = true
+                        } else {
+                            showDiagnosticsSheet = true
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("[\(err.code)] \(err.title)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.red)
+                                .multilineTextAlignment(.leading)
+                            if let tip = err.remediationSteps.first {
+                                Text(tip)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.leading)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(
+                            Color.red.opacity(0.10),
+                            in: RoundedRectangle(cornerRadius: LayLocDesign.cornerRadiusControl, style: .continuous)
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 HStack(spacing: 10) {
@@ -292,37 +341,32 @@ public struct LocationHomeView: View {
                             showPairingSheet = true
                         } label: {
                             Label(L10n.tr("home.action.pair_and_start"), systemImage: "link.badge.plus")
-                                .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.orange)
+                        .buttonStyle(LiquidPrimaryButtonStyle(tint: .orange))
                         .accessibilityIdentifier("home.start_button")
                     } else if coordinator.engineState.isRunning {
                         Button {
                             Task { await coordinator.stopAndRestoreRealLocation() }
                         } label: {
                             Label(L10n.tr("home.action.stop_restore"), systemImage: "stop.fill")
-                                .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.red)
+                        .buttonStyle(LiquidPrimaryButtonStyle(tint: .red))
                         .accessibilityIdentifier("home.stop_button")
 
                         Button {
                             Task { await coordinator.startFixedSimulation() }
                         } label: {
-                            Label(L10n.tr("home.action.update"), systemImage: "arrow.triangle.2.circlepath")
+                            GlassCircleIcon(systemName: "arrow.triangle.2.circlepath", tint: .accentColor)
                         }
-                        .buttonStyle(.bordered)
                         .accessibilityIdentifier("home.start_button")
+                        .accessibilityLabel(L10n.tr("home.action.update"))
                     } else {
                         Button {
                             Task { await coordinator.startFixedSimulation() }
                         } label: {
                             Label(L10n.tr("home.action.start"), systemImage: "location.fill")
-                                .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(LiquidPrimaryButtonStyle(tint: .accentColor))
                         .accessibilityIdentifier("home.start_button")
                     }
                 }

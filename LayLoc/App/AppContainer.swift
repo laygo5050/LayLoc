@@ -7,6 +7,7 @@ import SwiftUI
 
 @MainActor
 public final class AppContainer: ObservableObject {
+    public static weak var shared: AppContainer?
     private static let bridgeURLKey = "layloc.bridgeURL"
     private static let bridgeTokenAccount = "bridge.bearer.token"
     private static let localTunnelHostIPKey = "layloc.localTunnelHostIP"
@@ -129,6 +130,7 @@ public final class AppContainer: ObservableObject {
                 self.localPairingSummary = Self.formatLocalPairingSummary(validation)
             }
         }
+        Self.shared = self
     }
 
     private static func formatLocalPairingSummary(_ validation: PairingValidationResult) -> String {
@@ -345,7 +347,8 @@ public final class AppContainer: ObservableObject {
                let lat = Double(latStr),
                let lon = Double(lonStr) {
                 let alt = queryItems.first(where: { $0.name == "alt" }).flatMap { Double($0.value ?? "") }
-                coordinator.setTargetCoordinate(latitude: lat, longitude: lon, altitude: alt)
+                let title = queryItems.first(where: { $0.name == "title" })?.value
+                coordinator.setTargetCoordinate(latitude: lat, longitude: lon, altitude: alt, title: title)
             }
             Task { await coordinator.startFixedSimulation() }
         }

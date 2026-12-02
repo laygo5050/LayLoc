@@ -33,6 +33,18 @@ public struct DiagnosticsView: View {
                 Section(L10n.tr("diag.section.telemetry")) {
                     row(L10n.tr("diag.simulated_coord"), snap.simulatedCoordinateText)
                     row(L10n.tr("diag.measured_coord"), snap.measuredCoordinateText)
+                    row(
+                        L10n.tr("diag.accuracy"),
+                        coordinator.measuredLocation.map {
+                            String(format: "±%.1f m", max(0, $0.horizontalAccuracy))
+                        } ?? "—"
+                    )
+                    row(
+                        L10n.tr("diag.speed_heading"),
+                        coordinator.measuredLocation.map {
+                            String(format: "%.1f m/s · %.0f°", $0.speedMps, $0.courseDegrees)
+                        } ?? "—"
+                    )
                     row(L10n.tr("diag.system_source"), snap.systemSourceLabel)
                     row(
                         L10n.tr("diag.error_delta"),

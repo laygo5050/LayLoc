@@ -141,6 +141,85 @@ public enum DiagnosticErrorCatalog {
         )
     }
 
+    public static func localTunnelError(code: String?, detail: String) -> StructuredSimulationError {
+        switch (code ?? "").uppercased() {
+        case "VPN_OFF":
+            return StructuredSimulationError(
+                code: "LL-TUNNEL-VPN",
+                category: .bridge,
+                title: "LocalDevVPN / Wi-Fi Unreachable / 未连接 LocalDevVPN 或 Wi-Fi",
+                detail: detail,
+                probableCauses: [
+                    "LocalDevVPN is disconnected or subnet is not 10.7.0.2/30 -> 10.7.0.1/32.",
+                    "Wi-Fi is turned off (iOS remotepairingd requires an active Wi-Fi interface).",
+                    "Custom loopback host IP in Pairing does not match LocalDevVPN Device IP.",
+                ],
+                remediationSteps: [
+                    "打开 LocalDevVPN 确认 Connected（10.7.0.2/30 与 10.7.0.1/32）并保持 Wi-Fi 已连接",
+                    "检查「配对电脑」中的地址为 10.7.0.1 后重试",
+                ]
+            )
+        case "DVT_UNAVAILABLE", "DVT_FAILED", "RSD_FAILED":
+            return StructuredSimulationError(
+                code: "LL-TUNNEL-DDI",
+                category: .systemPolicy,
+                title: "Developer Disk Image Not Ready / 开发者镜像未挂载",
+                detail: detail,
+                probableCauses: [
+                    "iPhone rebooted and cleared the mounted Personalized Developer Disk Image.",
+                    "iOS Developer Mode is turned off.",
+                ],
+                remediationSteps: [
+                    "手机重启后需连接电脑重新挂载一次 Personalized DDI",
+                    "确认「设置 → 隐私与安全性 → 开发者模式」已开启",
+                ]
+            )
+        case "RP_PAIR_VERIFY_FAILED", "RP_HANDSHAKE_FAILED", "INVALID_PAIRING":
+            return StructuredSimulationError(
+                code: "LL-TUNNEL-PAIR",
+                category: .credential,
+                title: "Remote Pairing File Rejected / 配对文件校验失败",
+                detail: detail,
+                probableCauses: [
+                    ".rppairing credential was reset, revoked, or generated for another device.",
+                ],
+                remediationSteps: [
+                    "在电脑上保持手机解锁重新生成 .rppairing 文件并重新导入",
+                ]
+            )
+        case "TIMEOUT":
+            return StructuredSimulationError(
+                code: "LL-TUNNEL-TIME",
+                category: .transport,
+                title: "Tunnel Handshake Timed Out / 本机隧道握手超时",
+                detail: detail,
+                probableCauses: [
+                    "LocalDevVPN virtual interface stalled across background/network switch.",
+                    "remotepairingd ephemeral port shifted before Bonjour refreshed.",
+                ],
+                remediationSteps: [
+                    "在 LocalDevVPN 中先 Disconnect 再重新 Connect",
+                    "确认 Wi-Fi 畅通后点击重试",
+                ]
+            )
+        case "SERVICE_UNAVAILABLE":
+            return StructuredSimulationError(
+                code: "LL-TUNNEL-RP",
+                category: .configuration,
+                title: "iOS 26.4+/27 Requires .rppairing / 请导入 .rppairing 文件",
+                detail: detail,
+                probableCauses: [
+                    "Legacy Lockdown port 62078 is blocked over LocalDevVPN on iOS 26.4+ / 27.",
+                ],
+                remediationSteps: [
+                    "导入由 idevice_pair 生成的 .rppairing 配对文件",
+                ]
+            )
+        default:
+            return localTunnelFailed(detail: detail)
+        }
+    }
+
     public static func distanceScreeningSuspected(deltaMeters: Double) -> StructuredSimulationError {
         StructuredSimulationError(
             code: "LL-SYS-001",

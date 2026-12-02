@@ -29,6 +29,7 @@ public final class LocationEngineCoordinator: ObservableObject {
     @Published public private(set) var trajectoryProgress: TrajectoryProgress?
     @Published public private(set) var activeRoute: SavedRoute?
     @Published public var deterministicReplayEnabled: Bool = true
+    @Published public var smoothTurnsEnabled: Bool = true
 
     public let registry: LocationEngineRegistry
     public let observer: CoreLocationObserver
@@ -41,6 +42,7 @@ public final class LocationEngineCoordinator: ObservableObject {
     private var trajectoryEngine: TrajectoryPlaybackEngine?
     private var tickTimer: Timer?
     private var sessionStartedAt: Date?
+    private var lastForegroundRefreshAt: Date?
     private var activePlaybackMode: RoutePlaybackMode = .once
 
     public init(
@@ -201,6 +203,7 @@ public final class LocationEngineCoordinator: ObservableObject {
 
     public func startTrajectory(route: SavedRoute, mode: RoutePlaybackMode, speedMps: Double, startFraction: Double = 0) async {
         guard let engine = TrajectoryPlaybackEngine(points: route.points, speedMps: speedMps, loopMode: mode) else { return }
+        engine.smoothTurnsEnabled = smoothTurnsEnabled
         activeRoute = route
         activePlaybackMode = mode
         trajectoryEngine = engine
@@ -265,6 +268,17 @@ public final class LocationEngineCoordinator: ObservableObject {
                 observer.nudgeAccuracy()
                 logger.log(.info, category: "Lifecycle", "App returned to foreground; nudged CoreLocation observer.")
             }
+            if engineState == .active, let localTunnel = activeEngine as? LocalTunnelDVTEngine {
+                let now = Date()
+                if lastForegroundRefreshAt == nil || now.timeIntervalSince(lastForegroundRefreshAt!) >= 3.0 {
+                    lastForegroundRefreshAt = now
+                    Task { [weak self] in
+                        guard let self else { return }
+                        await localTunnel.refreshConnectionIfNeeded(target: self.targetLocation)
+                        self.refreshDiagnosticSnapshot()
+                    }
+                }
+            }
             refreshDiagnosticSnapshot()
         case .inactive:
             break
@@ -302,7 +316,11 @@ public final class LocationEngineCoordinator: ObservableObject {
             trajectoryProgress = snap
             targetLocation = snap.currentLocation
             if engineState.isRunning {
-                try? await activeEngine?.update(target: snap.currentLocation)
+                do {
+                    try await activeEngine?.update(target: snap.currentLocation)
+                } catch {
+                    logger.log(.warning, category: "Motion", "Live update error: \(error.localizedDescription)")
+                }
             }
             if snap.state == .completed || snap.state == .cancelled {
                 stopMotionLoop()
@@ -322,7 +340,11 @@ public final class LocationEngineCoordinator: ObservableObject {
             let next = joystickController.step(deltaTime: dt)
             targetLocation = next
             if engineState.isRunning {
-                try? await activeEngine?.update(target: next)
+                do {
+                    try await activeEngine?.update(target: next)
+                } catch {
+                    logger.log(.warning, category: "Motion", "Live update error: \(error.localizedDescription)")
+                }
             }
         }
         refreshDiagnosticSnapshot()

@@ -196,7 +196,12 @@
 "pair.local.pc_fallback" = "Or use Companion PC Bridge (Optional)";
 
 "trajectory.more_options" = "More Route Options";
+"trajectory.smooth_turns" = "Smooth Turn Deceleration";
 "settings.section.pairing" = "Computer Pairing";
 "settings.pair_or_switch" = "Scan QR / Paste Link";
+"settings.manage_local_pairing" = "Manage Pairing & Connection";
 "settings.favorites_and_history" = "Favorites & History";
 "settings.advanced_and_diagnostics" = "Advanced Engines & Diagnostics";
+"home.diagnostics_button" = "Live Diagnostics";
+"diag.accuracy" = "Accuracy";
+"diag.speed_heading" = "Speed / Heading";

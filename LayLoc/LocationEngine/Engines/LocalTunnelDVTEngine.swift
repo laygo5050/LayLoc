@@ -129,6 +129,8 @@ public final class LocalTunnelDVTEngine: LocationSimulationEngine {
     public var tunnelHostIP: String = "10.7.0.1"
     public var pairingRecordData: Data?
 
+    private static let transientRetryCodes: Set<String> = ["VPN_OFF", "TIMEOUT", "RSD_FAILED", "DVT_FAILED"]
+
     public init() {}
 
     nonisolated public static var isNativeTunnelLinked: Bool {
@@ -290,8 +292,34 @@ public final class LocalTunnelDVTEngine: LocationSimulationEngine {
             }
             return
         }
-        let detail = res.error ?? "Native tunnel failed (\(res.code ?? "UNKNOWN"))."
-        let err = DiagnosticErrorCatalog.localTunnelFailed(detail: detail)
+
+        var finalRes = res
+        if !isStart, Self.transientRetryCodes.contains((res.code ?? "").uppercased()) {
+            state = .reconnecting
+            communicationStatus = "Reconnecting..."
+            onLog?(.warning, "LocalTunnel", "Transient tunnel drop (\(res.code ?? "ERR")); attempting automatic reconnect...")
+            try? await Task.sleep(nanoseconds: 400_000_000)
+
+            let retryHost = await Self.effectiveHostTarget(baseHostIP: tunnelHostIP, pairingData: pairingData)
+            let retryJson = await Self.callNativeStartOrUpdate(
+                hostIP: retryHost,
+                pairingData: pairingData,
+                latitude: target.latitude,
+                longitude: target.longitude
+            )
+            if let decodedRetry = Self.decodeResponse(retryJson) {
+                if decodedRetry.ok {
+                    communicationStatus = "LocalDevVPN (\(retryHost)) | mode=\(decodedRetry.mode ?? "dvt")"
+                    state = .active
+                    onLog?(.info, "LocalTunnel", "Reconnected on-device LocalDevVPN tunnel (\(communicationStatus)).")
+                    return
+                }
+                finalRes = decodedRetry
+            }
+        }
+
+        let detail = finalRes.error ?? "Native tunnel failed (\(finalRes.code ?? "UNKNOWN"))."
+        let err = DiagnosticErrorCatalog.localTunnelError(code: finalRes.code, detail: detail)
         communicationStatus = "Error: \(detail)"
         state = .failed(err)
         onLog?(.error, "LocalTunnel", detail)
@@ -301,6 +329,11 @@ public final class LocalTunnelDVTEngine: LocationSimulationEngine {
         state = .failed(err)
         throw EngineFailure.structured(err)
         #endif
+    }
+
+    public func refreshConnectionIfNeeded(target: SimulatedTargetLocation) async {
+        guard state == .active, pairingRecordData != nil else { return }
+        try? await pushCoordinate(target, isStart: false)
     }
 
     internal nonisolated static func effectiveHostTarget(baseHostIP: String, pairingData: Data) async -> String {

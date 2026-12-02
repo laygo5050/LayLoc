@@ -28,37 +28,62 @@ public struct SettingsView: View {
     public var body: some View {
         NavigationStack {
             Form {
-                Section(L10n.tr("settings.section.pairing")) {
-                    HStack(spacing: 12) {
-                        Image(systemName: container.isPaired ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(container.isPaired ? .green : .orange)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(container.isPaired ? L10n.tr("pair.status.connected") : L10n.tr("pair.status.unpaired"))
-                                .font(.headline)
-                            Text(container.bridgeEngine.bridgeEndpointURLString)
+                Section(
+                    coordinator.selectedEngineKind == .localTunnelDVT
+                        ? L10n.tr("pair.local.section_title")
+                        : L10n.tr("settings.section.pairing")
+                ) {
+                    if coordinator.selectedEngineKind == .localTunnelDVT {
+                        HStack(spacing: 12) {
+                            Image(systemName: container.hasLocalPairingFile ? "checkmark.shield.fill" : "doc.badge.plus")
+                                .font(.title2)
+                                .foregroundStyle(container.hasLocalPairingFile ? .green : .orange)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(container.hasLocalPairingFile ? L10n.tr("pair.local.connected") : L10n.tr("pair.local.missing"))
+                                    .font(.headline)
+                                Text(container.localPairingSummary ?? container.localTunnelEngine.tunnelHostIP)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        Button {
+                            showPairingSheet = true
+                        } label: {
+                            Label(L10n.tr("settings.manage_local_pairing"), systemImage: "slider.horizontal.3")
+                        }
+                    } else {
+                        HStack(spacing: 12) {
+                            Image(systemName: container.isPaired ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                                .font(.title2)
+                                .foregroundStyle(container.isPaired ? .green : .orange)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(container.isPaired ? L10n.tr("pair.status.connected") : L10n.tr("pair.status.unpaired"))
+                                    .font(.headline)
+                                Text(container.bridgeEngine.bridgeEndpointURLString)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        Button {
+                            showPairingSheet = true
+                        } label: {
+                            Label(L10n.tr("settings.pair_or_switch"), systemImage: "qrcode.viewfinder")
+                        }
+
+                        Button(L10n.tr("settings.bridge_test")) {
+                            Task {
+                                let rep = await container.bridgeEngine.runSelfTest()
+                                container.isPaired = rep.passed
+                                bridgeTestMessage = rep.summary
+                            }
+                        }
+                        if let bridgeTestMessage {
+                            Text(bridgeTestMessage)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                    }
-
-                    Button {
-                        showPairingSheet = true
-                    } label: {
-                        Label(L10n.tr("settings.pair_or_switch"), systemImage: "qrcode.viewfinder")
-                    }
-
-                    Button(L10n.tr("settings.bridge_test")) {
-                        Task {
-                            let rep = await container.bridgeEngine.runSelfTest()
-                            container.isPaired = rep.passed
-                            bridgeTestMessage = rep.summary
-                        }
-                    }
-                    if let bridgeTestMessage {
-                        Text(bridgeTestMessage)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                     }
                 }
 
@@ -71,7 +96,21 @@ public struct SettingsView: View {
                             onJumpToMap: onJumpToMap
                         )
                     } label: {
-                        Label(L10n.tr("settings.favorites_and_history"), systemImage: "star.circle")
+                        Label {
+                            Text(L10n.tr("settings.favorites_and_history"))
+                        } icon: {
+                            settingsBadge("star.fill", color: .orange)
+                        }
+                    }
+
+                    NavigationLink {
+                        DiagnosticsView(coordinator: coordinator, logger: container.logger)
+                    } label: {
+                        Label {
+                            Text(L10n.tr("tab.diagnostics"))
+                        } icon: {
+                            settingsBadge("waveform.path.ecg", color: .blue)
+                        }
                     }
 
                     NavigationLink {
@@ -81,7 +120,11 @@ public struct SettingsView: View {
                             permissionManager: permissionManager
                         )
                     } label: {
-                        Label(L10n.tr("settings.advanced_and_diagnostics"), systemImage: "wrench.and.screwdriver")
+                        Label {
+                            Text(L10n.tr("settings.advanced_and_diagnostics"))
+                        } icon: {
+                            settingsBadge("wrench.and.screwdriver.fill", color: .purple)
+                        }
                     }
                 }
 
@@ -109,6 +152,14 @@ public struct SettingsView: View {
                 PairingSheet(container: container)
             }
         }
+    }
+
+    private func settingsBadge(_ systemName: String, color: Color) -> some View {
+        Image(systemName: systemName)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.white)
+            .frame(width: 28, height: 28)
+            .background(color.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
 

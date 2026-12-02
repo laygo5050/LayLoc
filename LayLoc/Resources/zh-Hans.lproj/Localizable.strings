@@ -196,7 +196,12 @@
 "pair.local.pc_fallback" = "或使用「连电脑桥接」方式（备用）";
 
 "trajectory.more_options" = "更多路线选项";
+"trajectory.smooth_turns" = "转弯平滑减速";
 "settings.section.pairing" = "电脑配对";
 "settings.pair_or_switch" = "扫码 / 粘贴配对码";
+"settings.manage_local_pairing" = "管理本机配对与连接";
 "settings.favorites_and_history" = "收藏与历史记录";
 "settings.advanced_and_diagnostics" = "高级引擎与诊断";
+"home.diagnostics_button" = "实时诊断";
+"diag.accuracy" = "定位精度";
+"diag.speed_heading" = "速度 / 航向";

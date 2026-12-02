@@ -64,7 +64,16 @@ public struct TrajectoryView: View {
                         )
                     }
                 }
-                .frame(minHeight: 270, maxHeight: 390)
+                .frame(minHeight: 260, maxHeight: 370)
+                .clipShape(RoundedRectangle(cornerRadius: LayLocDesign.cornerRadiusCard, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: LayLocDesign.cornerRadiusCard, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.38), lineWidth: 1)
+                        .allowsHitTesting(false)
+                )
+                .shadow(color: .black.opacity(0.10), radius: 14, x: 0, y: 6)
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
@@ -119,6 +128,9 @@ public struct TrajectoryView: View {
                                 Toggle(L10n.tr("trajectory.deterministic"), isOn: $coordinator.deterministicReplayEnabled)
                                     .font(.caption)
 
+                                Toggle(L10n.tr("trajectory.smooth_turns"), isOn: $coordinator.smoothTurnsEnabled)
+                                    .font(.caption)
+
                                 if !container.savedRoutes.isEmpty {
                                     Divider()
                                     Text(L10n.tr("trajectory.saved_routes"))
@@ -144,7 +156,7 @@ public struct TrajectoryView: View {
                             .padding(.top, 8)
                         }
                         .padding(LayLocDesign.cardPadding)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: LayLocDesign.cornerRadiusCard, style: .continuous))
+                        .liquidGlass(cornerRadius: LayLocDesign.cornerRadiusCard)
                     }
                     .padding()
                 }
@@ -191,27 +203,36 @@ public struct TrajectoryView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-                HStack {
-                    ForEach(MovementSpeedPreset.allCases) { preset in
-                        Button(L10n.tr(preset.localizationKey)) {
-                            speedPreset = preset
-                            customSpeedMps = preset.defaultSpeedMps
-                            coordinator.setTrajectorySpeed(customSpeedMps)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(MovementSpeedPreset.allCases) { preset in
+                            Button(L10n.tr(preset.localizationKey)) {
+                                speedPreset = preset
+                                customSpeedMps = preset.defaultSpeedMps
+                                coordinator.setTrajectorySpeed(customSpeedMps)
+                            }
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .foregroundStyle(speedPreset == preset ? .white : .primary)
+                            .background(
+                                speedPreset == preset ? Color.accentColor : Color.secondary.opacity(0.12),
+                                in: Capsule()
+                            )
                         }
-                        .font(.caption)
-                        .buttonStyle(.bordered)
-                        .tint(speedPreset == preset ? .accentColor : .secondary)
                     }
-                    Spacer()
+                }
+
+                HStack {
+                    Slider(value: $customSpeedMps, in: 0.5...40.0, step: 0.5)
+                        .onChange(of: customSpeedMps) { newSpeed in
+                            coordinator.setTrajectorySpeed(newSpeed)
+                        }
                     Text(String(format: "%.1f m/s", customSpeedMps))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
+                        .frame(width: 62, alignment: .trailing)
                 }
-
-                Slider(value: $customSpeedMps, in: 0.5...40.0, step: 0.5)
-                    .onChange(of: customSpeedMps) { newSpeed in
-                        coordinator.setTrajectorySpeed(newSpeed)
-                    }
 
                 Button {
                     let route = SavedRoute(name: routeName, points: activeRoutePoints, playbackMode: playbackMode, speedMps: customSpeedMps)
@@ -220,9 +241,8 @@ public struct TrajectoryView: View {
                     }
                 } label: {
                     Label(L10n.tr("trajectory.start_playback"), systemImage: "play.circle.fill")
-                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(LiquidPrimaryButtonStyle(tint: .accentColor))
                 .disabled(activeRoutePoints.count < 2)
             }
         }

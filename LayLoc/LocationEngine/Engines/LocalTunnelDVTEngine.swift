@@ -295,7 +295,7 @@ public final class LocalTunnelDVTEngine: LocationSimulationEngine {
 
         var finalRes = res
         if !isStart, Self.transientRetryCodes.contains((res.code ?? "").uppercased()) {
-            state = .reconnecting
+            state = .reconnecting(attempt: 1)
             communicationStatus = "Reconnecting..."
             onLog?(.warning, "LocalTunnel", "Transient tunnel drop (\(res.code ?? "ERR")); attempting automatic reconnect...")
             try? await Task.sleep(nanoseconds: 400_000_000)

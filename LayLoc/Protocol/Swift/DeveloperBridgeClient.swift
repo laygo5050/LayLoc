@@ -16,6 +16,15 @@ public struct BridgeStatusResponse: Codable, Equatable, Sendable {
     public let detail: String
 }
 
+public struct PairingClaimResponse: Codable, Equatable, Sendable {
+    public let ok: Bool
+    public let token: String
+    public let host_name: String?
+    public let device_attached: Bool
+    public let backend_name: String?
+    public let detail: String?
+}
+
 public enum BridgeClientError: LocalizedError {
     case invalidEndpoint
     case missingBearerToken
@@ -50,6 +59,27 @@ public final class DeveloperBridgeClient: Sendable {
         req.httpMethod = "GET"
         let (_, resp) = try await session.data(for: req)
         return (resp as? HTTPURLResponse)?.statusCode == 200
+    }
+
+    public func claimPairingToken(baseURL: URL) async throws -> PairingClaimResponse {
+        let url = baseURL.appendingPathComponent("v1/pair/claim")
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: req)
+        } catch {
+            throw BridgeClientError.transportError(error.localizedDescription)
+        }
+        guard let http = response as? HTTPURLResponse else {
+            throw BridgeClientError.transportError("Non-HTTP response")
+        }
+        guard (200...299).contains(http.statusCode) else {
+            let text = String(data: data, encoding: .utf8) ?? ""
+            throw BridgeClientError.serverError(http.statusCode, text)
+        }
+        return try JSONDecoder().decode(PairingClaimResponse.self, from: data)
     }
 
     public func fetchStatus(baseURL: URL, token: String) async throws -> BridgeStatusResponse {

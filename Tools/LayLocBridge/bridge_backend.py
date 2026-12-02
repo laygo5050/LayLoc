@@ -6,8 +6,13 @@ when available, or explicitly reports `device_attached: false` in verification d
 
 from __future__ import annotations
 
+import importlib.util
+import json
 import shutil
 import subprocess
+import sys
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from typing import Optional, Protocol
 
@@ -81,26 +86,61 @@ class PyMobileDevice3Backend:
 
     @staticmethod
     def is_available() -> bool:
-        return shutil.which("pymobiledevice3") is not None
+        return importlib.util.find_spec("pymobiledevice3") is not None or shutil.which("pymobiledevice3") is not None
 
-    def _base_cmd(self) -> list[str]:
-        cmd = ["pymobiledevice3", "developer", "dvt", "simulate-location"]
-        if self._udid:
+    @staticmethod
+    def _cli_prefix() -> list[str]:
+        if importlib.util.find_spec("pymobiledevice3") is not None:
+            return [sys.executable, "-m", "pymobiledevice3"]
+        return ["pymobiledevice3"]
+
+    @staticmethod
+    def _probe_tunneld() -> tuple[bool, int]:
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:49151", timeout=0.6) as resp:
+                if resp.status == 200:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    if isinstance(data, dict):
+                        return (len(data) > 0, len(data))
+                    if isinstance(data, list):
+                        return (len(data) > 0, len(data))
+                    return (True, 1)
+        except (urllib.error.URLError, ValueError, OSError):
+            pass
+        return (False, 0)
+
+    def _base_cmd(self, use_tunnel: bool = False) -> list[str]:
+        cmd = self._cli_prefix() + ["developer", "dvt", "simulate-location"]
+        if use_tunnel:
+            cmd.extend(["--tunnel", ""])
+        elif self._udid:
             cmd.extend(["--udid", self._udid])
         return cmd
 
     def probe(self) -> BridgeBackendStatus:
         attached = False
-        detail = "pymobiledevice3 not found"
+        detail = "pymobiledevice3 not found (run: pip install pymobiledevice3)"
         if self.is_available():
-            proc = subprocess.run(
-                ["pymobiledevice3", "usbmux", "list"],
-                capture_output=True,
-                text=True,
-                timeout=8,
-            )
-            attached = proc.returncode == 0 and ("UniqueDeviceID" in proc.stdout or "Identifier" in proc.stdout)
-            detail = "Connected iOS device detected via usbmux" if attached else "pymobiledevice3 installed, no iOS device attached"
+            tunnel_ok, tunnel_count = self._probe_tunneld()
+            usbmux_attached = False
+            try:
+                proc = subprocess.run(
+                    self._cli_prefix() + ["usbmux", "list"],
+                    capture_output=True,
+                    text=True,
+                    timeout=8,
+                )
+                usbmux_attached = proc.returncode == 0 and ("UniqueDeviceID" in proc.stdout or "Identifier" in proc.stdout)
+            except (OSError, subprocess.SubprocessError):
+                usbmux_attached = False
+
+            attached = tunnel_ok or usbmux_attached
+            if tunnel_ok:
+                detail = f"iOS tunneld ready ({tunnel_count} tunnel(s)) + Developer DVT simulation ready"
+            elif usbmux_attached:
+                detail = "USB device detected via usbmux (for iOS 17+/18+, also run: pymobiledevice3 remote tunneld)"
+            else:
+                detail = "pymobiledevice3 ready; connect iPhone via USB (and run tunneld for iOS 17+/18+)"
         return BridgeBackendStatus(
             backend_name="pymobiledevice3_dvt",
             device_attached=attached,
@@ -114,9 +154,24 @@ class PyMobileDevice3Backend:
             detail=detail,
         )
 
+    def _run_sim_cmd(self, tail_args: list[str]) -> subprocess.CompletedProcess[str]:
+        tunnel_ok, _ = self._probe_tunneld()
+        attempts: list[list[str]] = []
+        if tunnel_ok:
+            attempts.append(self._base_cmd(use_tunnel=True) + tail_args)
+        attempts.append(self._base_cmd(use_tunnel=False) + tail_args)
+
+        last_proc: Optional[subprocess.CompletedProcess[str]] = None
+        for cmd in attempts:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+            last_proc = proc
+            if proc.returncode == 0:
+                return proc
+        assert last_proc is not None
+        return last_proc
+
     def set_location(self, latitude: float, longitude: float, altitude: float = 10.0) -> BridgeBackendStatus:
-        cmd = self._base_cmd() + ["set", "--", f"{latitude:.7f}", f"{longitude:.7f}"]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        proc = self._run_sim_cmd(["set", "--", f"{latitude:.7f}", f"{longitude:.7f}"])
         if proc.returncode != 0:
             raise RuntimeError(f"pymobiledevice3 set failed: {proc.stderr.strip() or proc.stdout.strip()}")
         self._active = True
@@ -126,8 +181,7 @@ class PyMobileDevice3Backend:
         return self.probe()
 
     def clear_location(self) -> BridgeBackendStatus:
-        cmd = self._base_cmd() + ["clear"]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        proc = self._run_sim_cmd(["clear"])
         if proc.returncode != 0:
             raise RuntimeError(f"pymobiledevice3 clear failed: {proc.stderr.strip() or proc.stdout.strip()}")
         self._active = False

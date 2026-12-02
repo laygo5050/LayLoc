@@ -28,6 +28,7 @@ public final class AppContainer: ObservableObject {
 
     @Published public var savedRoutes: [SavedRoute] = []
     @Published public var isPaired: Bool = false
+    @Published public var isBridgeDeviceAttached: Bool = false
     @Published public var pairStatusMessage: String?
     @Published public var selectedLanguage: AppLanguage {
         didSet {
@@ -113,20 +114,42 @@ public final class AppContainer: ObservableObject {
 
     public func applyPairingLink(_ raw: String) async -> Bool {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed),
-              url.scheme?.lowercased() == "layloc",
-              url.host?.lowercased() == "pair",
-              let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            pairStatusMessage = L10n.tr("pair.error.invalid_link")
+        if let extracted = Self.extractFirstMatch(pattern: #"layloc://pair\?[^\s"<>]+"#, in: trimmed),
+           let url = URL(string: extracted),
+           let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            let items = comps.queryItems ?? []
+            if let bridgeURL = items.first(where: { $0.name == "url" })?.value,
+               let token = items.first(where: { $0.name == "token" })?.value {
+                return await saveManualBridge(url: bridgeURL, token: token)
+            }
+        }
+
+        if let httpExtracted = Self.extractFirstMatch(pattern: #"https?://[^\s"<>]+"#, in: trimmed),
+           let baseURL = URL(string: httpExtracted),
+           PrivacyGuard.isAuthorizedBridgeURL(baseURL) {
+            return await pairWithDiscoveredHost(baseURL: baseURL)
+        }
+
+        pairStatusMessage = L10n.tr("pair.error.invalid_link")
+        return false
+    }
+
+    public func pairWithDiscoveredHost(baseURL: URL) async -> Bool {
+        guard PrivacyGuard.isAuthorizedBridgeURL(baseURL) else {
+            pairStatusMessage = L10n.tr("pair.error.invalid_url")
+            isPaired = false
             return false
         }
-        let items = comps.queryItems ?? []
-        guard let bridgeURL = items.first(where: { $0.name == "url" })?.value,
-              let token = items.first(where: { $0.name == "token" })?.value else {
-            pairStatusMessage = L10n.tr("pair.error.invalid_link")
+        do {
+            let claim = try await DeveloperBridgeClient().claimPairingToken(baseURL: baseURL)
+            return await saveManualBridge(url: baseURL.absoluteString, token: claim.token)
+        } catch {
+            isPaired = false
+            isBridgeDeviceAttached = false
+            pairStatusMessage = error.localizedDescription
+            logger.log(.warning, category: "Pairing", "One-tap pairing failed for \(baseURL.absoluteString): \(error.localizedDescription)")
             return false
         }
-        return await saveManualBridge(url: bridgeURL, token: token)
     }
 
     public func saveManualBridge(url rawURL: String, token rawToken: String) async -> Bool {
@@ -135,11 +158,13 @@ public final class AppContainer: ObservableObject {
         guard let parsed = URL(string: cleanURL), PrivacyGuard.isAuthorizedBridgeURL(parsed) else {
             pairStatusMessage = L10n.tr("pair.error.invalid_url")
             isPaired = false
+            isBridgeDeviceAttached = false
             return false
         }
         guard !cleanToken.isEmpty else {
             pairStatusMessage = L10n.tr("pair.error.missing_token")
             isPaired = false
+            isBridgeDeviceAttached = false
             return false
         }
 
@@ -149,18 +174,32 @@ public final class AppContainer: ObservableObject {
         try? vault.save(data: Data(cleanToken.utf8), account: Self.bridgeTokenAccount)
         coordinator.selectedEngineKind = .developerHostBridge
 
-        let report = await bridgeEngine.runSelfTest()
-        isPaired = report.passed
-        pairStatusMessage = report.summary
-        logger.log(report.passed ? .info : .warning, category: "Pairing", "Bridge pair check: \(report.summary)")
-        return report.passed
+        let check = await bridgeEngine.verifyBridgeConnection()
+        isPaired = check.paired
+        isBridgeDeviceAttached = check.deviceAttached
+        pairStatusMessage = check.summary
+        logger.log(check.paired ? .info : .warning, category: "Pairing", "Bridge pair check: \(check.summary)")
+        return check.paired
     }
 
     public func clearPairing() {
         bridgeEngine.bearerToken = ""
         try? vault.delete(account: Self.bridgeTokenAccount)
         isPaired = false
+        isBridgeDeviceAttached = false
         pairStatusMessage = nil
+    }
+
+    private static func extractFirstMatch(pattern: String, in text: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return nil
+        }
+        let range = NSRange(text.startIndex..., in: text)
+        guard let match = regex.firstMatch(in: text, range: range),
+              let swiftRange = Range(match.range, in: text) else {
+            return nil
+        }
+        return String(text[swiftRange])
     }
 
     public func saveRoute(_ route: SavedRoute) {

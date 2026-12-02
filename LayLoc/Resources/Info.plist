@@ -64,6 +64,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>LayLoc uses the camera to scan the pairing QR code displayed by your computer.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>LayLoc discovers and connects to LayLocBridge running on your computer over the local network.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>LayLoc uses location access to compare simulated coordinates with real CoreLocation telemetry and maintain iOS-compliant background sessions.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

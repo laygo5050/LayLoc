@@ -7,10 +7,12 @@ import UIKit
 public struct PairingSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject public var container: AppContainer
+    @StateObject private var discovery = BridgeDiscoveryService()
 
     @State private var urlText: String
     @State private var tokenText: String
     @State private var showManualFields: Bool = false
+    @State private var showQRScanner: Bool = false
     @State private var isTesting: Bool = false
 
     public init(container: AppContainer) {
@@ -36,9 +38,80 @@ public struct PairingSheet: View {
                         }
                     }
                     .padding(.vertical, 4)
+
+                    if container.isPaired && !container.isBridgeDeviceAttached {
+                        Text(L10n.tr("pair.usb_hint"))
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                }
+
+                Section {
+                    if discovery.hosts.isEmpty {
+                        HStack(spacing: 10) {
+                            if discovery.isScanning {
+                                ProgressView()
+                                    .controlSize(.small)
+                                Text(L10n.tr("pair.discovery.scanning"))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Image(systemName: "desktopcomputer")
+                                    .foregroundStyle(.secondary)
+                                Text(L10n.tr("pair.discovery.empty"))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button(L10n.tr("pair.discovery.rescan")) {
+                                discovery.startScanning()
+                            }
+                            .font(.caption.weight(.semibold))
+                            .disabled(isTesting)
+                        }
+                    } else {
+                        ForEach(discovery.hosts) { host in
+                            Button {
+                                Task {
+                                    isTesting = true
+                                    defer { isTesting = false }
+                                    let ok = await container.pairWithDiscoveredHost(baseURL: host.baseURL)
+                                    if ok { dismiss() }
+                                }
+                            } label: {
+                                HStack {
+                                    Image(systemName: "desktopcomputer")
+                                        .foregroundStyle(Color.accentColor)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(host.hostName)
+                                            .font(.subheadline.weight(.semibold))
+                                        Text(host.baseURL.absoluteString)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text(L10n.tr("pair.discovery.connect"))
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(Color.accentColor)
+                                }
+                            }
+                            .disabled(isTesting)
+                        }
+                    }
+                } header: {
+                    Text(L10n.tr("pair.section.nearby"))
                 }
 
                 Section(L10n.tr("pair.section.quick")) {
+                    Button {
+                        showQRScanner = true
+                    } label: {
+                        Label(L10n.tr("pair.scan_qr_button"), systemImage: "qrcode.viewfinder")
+                            .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .disabled(isTesting)
+
                     Button {
                         Task {
                             isTesting = true
@@ -94,6 +167,22 @@ public struct PairingSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L10n.tr("common.close")) { dismiss() }
+                }
+            }
+            .onAppear {
+                discovery.startScanning()
+            }
+            .onDisappear {
+                discovery.stopScanning()
+            }
+            .sheet(isPresented: $showQRScanner) {
+                QRScannerSheet { code in
+                    Task {
+                        isTesting = true
+                        defer { isTesting = false }
+                        let ok = await container.applyPairingLink(code)
+                        if ok { dismiss() }
+                    }
                 }
             }
         }

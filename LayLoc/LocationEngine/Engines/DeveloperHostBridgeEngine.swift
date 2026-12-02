@@ -3,6 +3,18 @@
 
 import Foundation
 
+public struct BridgeConnectionCheck: Sendable {
+    public let paired: Bool
+    public let deviceAttached: Bool
+    public let summary: String
+
+    public init(paired: Bool, deviceAttached: Bool, summary: String) {
+        self.paired = paired
+        self.deviceAttached = deviceAttached
+        self.summary = summary
+    }
+}
+
 @MainActor
 public final class DeveloperHostBridgeEngine: LocationSimulationEngine {
     public let kind: EngineKind = .developerHostBridge
@@ -48,6 +60,34 @@ public final class DeveloperHostBridgeEngine: LocationSimulationEngine {
         communicationStatus = "Disconnected"
         state = .idle
         onLog?(.info, "BridgeEngine", "Cleared Developer DVT location and restored real GPS.")
+    }
+
+    public func verifyBridgeConnection() async -> BridgeConnectionCheck {
+        guard let url = URL(string: bridgeEndpointURLString), PrivacyGuard.isAuthorizedBridgeURL(url) else {
+            return BridgeConnectionCheck(
+                paired: false,
+                deviceAttached: false,
+                summary: L10n.tr("pair.error.invalid_url")
+            )
+        }
+        do {
+            let healthy = try await client.probeHealth(baseURL: url)
+            let status = try await client.fetchStatus(baseURL: url, token: bearerToken)
+            let summary = status.device_attached
+                ? L10n.tr("pair.status.ready_with_device")
+                : L10n.tr("pair.status.paired_no_usb")
+            return BridgeConnectionCheck(
+                paired: healthy,
+                deviceAttached: status.device_attached,
+                summary: summary
+            )
+        } catch {
+            return BridgeConnectionCheck(
+                paired: false,
+                deviceAttached: false,
+                summary: error.localizedDescription
+            )
+        }
     }
 
     public func runSelfTest() async -> EngineSelfTestReport {

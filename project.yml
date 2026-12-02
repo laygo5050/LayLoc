@@ -48,6 +48,7 @@ targets:
       - sdk: MapKit.framework
       - sdk: CoreLocation.framework
       - sdk: AppIntents.framework
+      - sdk: AVFoundation.framework
     scheme:
       testTargets:
         - LayLocUnitTests

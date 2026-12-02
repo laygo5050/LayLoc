@@ -965,6 +965,13 @@
 			<key>isa</key>
 			<string>PBXBuildFile</string>
 		</dict>
+		<key>6717E09DC1FFFC2582BE2D47</key>
+		<dict>
+			<key>fileRef</key>
+			<string>DA7711A7691E803DBFC666A4</string>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+		</dict>
 		<key>67E9A2094C625CE1229F0FA8</key>
 		<dict>
 			<key>fileRef</key>
@@ -1266,6 +1273,13 @@
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
+		<key>81DAAC0412E8A31CE96063C7</key>
+		<dict>
+			<key>fileRef</key>
+			<string>9DC5F9106B851E56A4CB12AD</string>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+		</dict>
 		<key>8272E7C6E7C530D28DE4576A</key>
 		<dict>
 			<key>fileRef</key>
@@ -1327,6 +1341,7 @@
 				<string>C3029C51035E2B0A82D05517</string>
 				<string>93AB701026681BBF9132D8E6</string>
 				<string>9A96AE1B44BA1E0F24B786E9</string>
+				<string>6717E09DC1FFFC2582BE2D47</string>
 				<string>B0556FFDA05084B4F7456E67</string>
 				<string>75F4B7223E30F9A22E2D1749</string>
 				<string>84608AF328059C9DC3AEFE4A</string>
@@ -1349,6 +1364,7 @@
 				<string>D445BAD91217CCD8711FEF22</string>
 				<string>942909D23B886252A81A586C</string>
 				<string>577EDE62CB4536F3DF388157</string>
+				<string>81DAAC0412E8A31CE96063C7</string>
 				<string>79EC81C01A427497E5F5FB0C</string>
 				<string>D4BECB64A44D0C40279579BD</string>
 				<string>A7247F81547E6914C633EE44</string>
@@ -1556,6 +1572,19 @@
 			<key>targetProxy</key>
 			<string>53DCC92CCF4DC68F27735AAB</string>
 		</dict>
+		<key>9DC5F9106B851E56A4CB12AD</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>name</key>
+			<string>QRScannerView.swift</string>
+			<key>path</key>
+			<string>LayLoc/UI/Components/QRScannerView.swift</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+		</dict>
 		<key>9EBE8DD81AC2FF26728C144B</key>
 		<dict>
 			<key>fileRef</key>
@@ -1647,6 +1676,7 @@
 				<string>4AD4C36172CB09E977CA418B</string>
 				<string>C9C07A46898D95324BF95653</string>
 				<string>2A5CEFA1112AC09B2AA0C242</string>
+				<string>DA7711A7691E803DBFC666A4</string>
 				<string>6507206DA38C34F0F39FFAF9</string>
 				<string>8B225EE522620B55897B1ACE</string>
 				<string>02D4907B085FCD3A47753AD9</string>
@@ -1669,6 +1699,7 @@
 				<string>E5D585F69A21AE7CB0C40350</string>
 				<string>2A8E10AAC853B4FC81D69EDF</string>
 				<string>E901AB537F9BCBFCFED159C1</string>
+				<string>9DC5F9106B851E56A4CB12AD</string>
 				<string>1D2A762CA47D49A9380E307C</string>
 				<string>03C211810C5AF87EEB315F7A</string>
 				<string>351D6DA6A48C2BA1B4C07156</string>
@@ -2014,6 +2045,19 @@
 			<string>FavoritesRepository.swift</string>
 			<key>path</key>
 			<string>LayLoc/Storage/FavoritesRepository.swift</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+		</dict>
+		<key>DA7711A7691E803DBFC666A4</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>name</key>
+			<string>BridgeDiscoveryService.swift</string>
+			<key>path</key>
+			<string>LayLoc/Protocol/Swift/BridgeDiscoveryService.swift</string>
 			<key>sourceTree</key>
 			<string>SOURCE_ROOT</string>
 		</dict>

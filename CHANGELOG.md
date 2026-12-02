@@ -2,6 +2,11 @@
 
 ## [1.0.0] - 2026-12-02
 
+### 极简界面精简与 LocalDevVPN 配对重构（GitHub Actions `Run #46919033055`）
+- **隐藏轨迹模块与虚拟摇杆**：`RootNavigationView` 精简为 2 Tab（「定位 / 设置」，隐藏「路线」Tab）及 `FavoritesView` 隐藏轨迹历史分段；`LocationHomeView` 隐藏虚拟摇杆入口与浮动摇杆面板（保留底层 `TrajectoryPlaybackEngine` 与 `JoystickController` 代码及单元测试不变，后续可随时恢复）。
+- **简洁两步本机配对 (`PairingSheet`)**：聚焦核心免电脑流程，移除电脑桥接/扫码/局域网发现/手动令牌杂项，重构为「1. 导入配对文件（`.rppairing` / `.mobiledevicepairing`）」+「2. 开启并测试 LocalDevVPN 连接（含折叠高级回环 IP 设置）」。
+- **双端全绿 CI**：更新 `LayLocUITests` 覆盖 2 Tab 主导航、隐藏摇杆校验与新版 `PairingSheet` 交互，在 [Run #46919033055](https://github.com/laygo5050/LayLoc/actions/runs/46919033055)（Commit `e835eda`）实现 Windows（17/17 `pytest` + 71 文件 197 组双语静态审计）与 `macos-15-intel`（Rust XCFramework + `LayLocUnitTests` + `LayLocUITests` + `LayLoc-unsigned-ipa` `2,660,079` bytes）全绿通过。
+
 ### 方案 1：LocalDevVPN 免电脑本机单机定位（嵌入式 Rust `idevice 0.1.68` DVT 隧道，GitHub Actions `Run #46792138800`）
 - **嵌入式 Rust 设备隧道库 (`Rust/LayLocDeviceTunnel/`)**：集成 `idevice 0.1.68`（`CoreDeviceProxy` 软件隧道 + `RsdHandshake` + DVT `LocationSimulationClient` 5 秒保活 + iOS 16 `simulatelocation` 兼容），新增 `Build/build_rust_xcframework.sh` 编译生成 `aarch64-apple-ios` + 模拟器通用 `LayLocDeviceTunnel.xcframework`。
 - **免电脑单机引擎 (`LocalTunnelDVTEngine`)**：设为默认首选引擎，支持导入一次 `.mobiledevicepairing` / `.mobilepair` / `.plist` 配对文件写入 Keychain，开启 LocalDevVPN / StosVPN（`10.7.0.1`）即可脱离电脑全球定位；`Info.plist` 注册配对文件关联类型支持从「文件 / 隔空投送 / 微信」直接导入。

@@ -50,7 +50,7 @@ public struct SettingsView: View {
                         Button {
                             showPairingSheet = true
                         } label: {
-                            Label(L10n.tr("settings.manage_local_pairing"), systemImage: "slider.horizontal.3")
+                            Label(L10n.tr("settings.manage_local_pairing"), systemImage: "doc.badge.plus")
                         }
                     } else {
                         HStack(spacing: 12) {

@@ -18,7 +18,6 @@ public struct LocationHomeView: View {
     @State private var searchQuery = ""
     @State private var showSearchResults = false
     @State private var showCoordinateSheet = false
-    @State private var showJoystick = false
     @State private var showFavoritesQuickSheet = false
     @State private var showPairingSheet = false
     @State private var showDiagnosticsSheet = false
@@ -57,7 +56,7 @@ public struct LocationHomeView: View {
                     region: $region,
                     mapStyle: mapStyle,
                     targetCoordinate: displayedTargetCoordinate,
-                    targetHeadingDegrees: coordinator.joystickController.isActive ? coordinator.joystickController.headingDegrees : nil,
+                    targetHeadingDegrees: nil,
                     realCoordinate: coordinator.realBaselineLocation?.coordinate,
                     onSelectCoordinate: { coord in
                         let isGCJ = coordinator.useGCJ02DisplayConversion && mapStyle != .wgs84OSM
@@ -81,13 +80,6 @@ public struct LocationHomeView: View {
                         searchSuggestionsCard
                     }
                     Spacer()
-                    if showJoystick {
-                        JoystickPadView(
-                            controller: coordinator.joystickController,
-                            onActivateMotion: { coordinator.startJoystickTickingIfNeeded() },
-                            onClose: { showJoystick = false }
-                        )
-                    }
                     bottomControlDeck
                 }
                 .padding(.horizontal, 14)
@@ -290,18 +282,6 @@ public struct LocationHomeView: View {
                         GlassCircleIcon(systemName: "star")
                     }
                     .accessibilityLabel(L10n.tr("favorites.segment.places"))
-
-                    Button {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                            showJoystick.toggle()
-                        }
-                    } label: {
-                        GlassCircleIcon(
-                            systemName: "gamecontroller",
-                            tint: showJoystick ? .accentColor : .primary
-                        )
-                    }
-                    .accessibilityLabel(L10n.tr("joystick.title"))
                 }
 
                 if case .failed(let err) = coordinator.engineState {

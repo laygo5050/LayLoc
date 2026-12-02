@@ -4,20 +4,31 @@
 import XCTest
 
 final class LayLocUITests: XCTestCase {
-    func testThreeTabMinimalFlowAndPrimaryControls() {
+    func testTwoTabMinimalFlowAndPairingSheet() {
         let app = XCUIApplication()
         app.launch()
 
         XCTAssertTrue(app.buttons["home.start_button"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["home.pair_button"].exists)
 
-        // Verify clean 3-tab shell on iPhone (Locate, Routes, Settings)
+        // Verify joystick control is hidden
+        XCTAssertFalse(app.buttons["360° Virtual Joystick"].exists)
+        XCTAssertFalse(app.buttons["360° 虚拟摇杆"].exists)
+
+        // Verify clean 2-tab shell on iPhone (Locate, Settings — Routes hidden)
         let tabBar = app.tabBars.firstMatch
         if tabBar.exists {
-            XCTAssertEqual(tabBar.buttons.count, 3)
-            for idx in 0..<3 {
+            XCTAssertEqual(tabBar.buttons.count, 2)
+            for idx in 0..<2 {
                 tabBar.buttons.element(boundBy: idx).tap()
             }
+            tabBar.buttons.element(boundBy: 0).tap()
         }
+
+        // Verify simplified PairingSheet (Import Pairing File + LocalDevVPN)
+        app.buttons["home.pair_button"].tap()
+        XCTAssertTrue(app.buttons["pair.import_button"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["pair.test_vpn_button"].exists)
+        app.buttons["pair.close_button"].tap()
     }
 }

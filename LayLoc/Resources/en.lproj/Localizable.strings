@@ -155,9 +155,9 @@
 "home.action.pair_and_start" = "Pair & Locate";
 "home.pill.pair_now" = "Unpaired · Tap to Pair";
 "home.pill.paired_ready" = "Paired · Ready";
-"home.pill.local_ready" = "No-PC Ready · LocalDevVPN";
+"home.pill.local_ready" = "LocalDevVPN · Ready";
 
-"pair.title" = "Pair Computer";
+"pair.title" = "Device Pairing";
 "pair.status.connected" = "Computer Connected";
 "pair.status.unpaired" = "Not Paired";
 "pair.status.ready_with_device" = "Paired with computer and iOS USB/tunneld device ready.";
@@ -183,11 +183,11 @@
 "pair.qr.requesting_camera" = "Requesting camera access…";
 "pair.qr.camera_denied" = "Camera access denied. Enable Camera in Settings or use Nearby Discovery / Paste.";
 "pair.qr.no_camera" = "Camera unavailable on this device/simulator. Use Nearby Discovery or Paste instead.";
-"pair.local.section_title" = "No-PC Standalone (LocalDevVPN)";
-"pair.local.connected" = "Device Pairing File Ready";
+"pair.local.section_title" = "Device Pairing (LocalDevVPN)";
+"pair.local.connected" = "Pairing File Ready";
 "pair.local.missing" = "Pairing File Not Imported";
-"pair.local.import_button" = "Import Pairing File (.rppairing / .mobiledevicepairing)";
-"pair.local.probe_button" = "Test LocalDevVPN Connection (10.7.0.1)";
+"pair.local.import_button" = "Import Pairing File";
+"pair.local.probe_button" = "Test LocalDevVPN Connection";
 "pair.local.remove_button" = "Remove Pairing File";
 "pair.local.guide" = "1. Turn ON Wi-Fi and LocalDevVPN (or StosVPN) on your iPhone.\n2. Import your .rppairing (recommended for iOS 26.4+/27, generated with idevice_pair) or .mobiledevicepairing / .plist file once — afterwards you can simulate location anywhere without a computer.";
 "pair.local.host_label" = "Tunnel Loopback IP (default 10.7.0.1)";
@@ -199,9 +199,15 @@
 "trajectory.smooth_turns" = "Smooth Turn Deceleration";
 "settings.section.pairing" = "Computer Pairing";
 "settings.pair_or_switch" = "Scan QR / Paste Link";
-"settings.manage_local_pairing" = "Manage Pairing & Connection";
+"settings.manage_local_pairing" = "Import Pairing File / LocalDevVPN";
 "settings.favorites_and_history" = "Favorites & History";
 "settings.advanced_and_diagnostics" = "Advanced Engines & Diagnostics";
 "home.diagnostics_button" = "Live Diagnostics";
 "diag.accuracy" = "Accuracy";
 "diag.speed_heading" = "Speed / Heading";
+"pair.local.step1_title" = "1. Import Pairing File";
+"pair.local.step1_desc" = "Select your .rppairing or .mobiledevicepairing file once to reuse anytime.";
+"pair.local.reimport_button" = "Replace Pairing File";
+"pair.local.step2_title" = "2. LocalDevVPN";
+"pair.local.step2_desc" = "Turn ON LocalDevVPN on your iPhone (with Wi-Fi connected), then test the connection below.";
+"pair.local.advanced_host" = "Loopback IP (default 10.7.0.1)";

@@ -8,6 +8,8 @@ public enum RootTab: String, CaseIterable, Identifiable {
     case trajectory
     case settings
 
+    public static let visibleTabs: [RootTab] = [.home, .settings]
+
     public var id: String { rawValue }
 
     public var titleKey: String {
@@ -40,7 +42,7 @@ public struct RootNavigationView: View {
         Group {
             if horizontalSizeClass == .regular {
                 NavigationSplitView {
-                    List(RootTab.allCases, selection: $selectedTab) { tab in
+                    List(RootTab.visibleTabs, selection: $selectedTab) { tab in
                         Label(L10n.tr(tab.titleKey), systemImage: tab.systemImage)
                             .tag(tab)
                             .accessibilityIdentifier("nav.tab.\(tab.rawValue)")
@@ -54,7 +56,7 @@ public struct RootNavigationView: View {
                     get: { selectedTab ?? .home },
                     set: { selectedTab = $0 }
                 )) {
-                    ForEach(RootTab.allCases) { tab in
+                    ForEach(RootTab.visibleTabs) { tab in
                         tabContent(tab)
                             .tabItem {
                                 Label(L10n.tr(tab.titleKey), systemImage: tab.systemImage)

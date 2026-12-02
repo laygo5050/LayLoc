@@ -44,7 +44,6 @@ public struct FavoritesView: View {
                 Picker("", selection: $segment) {
                     Text(L10n.tr("favorites.segment.places")).tag(Segment.favorites)
                     Text(L10n.tr("favorites.segment.loc_history")).tag(Segment.locationHistory)
-                    Text(L10n.tr("favorites.segment.route_history")).tag(Segment.routeHistory)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)

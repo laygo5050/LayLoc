@@ -9,8 +9,6 @@ import socket
 from pathlib import Path
 from urllib.parse import urlencode
 
-import uvicorn
-
 from Tools.ProtocolPoC.layloc_poc.gpx_and_route import RoutePoint, export_gpx
 
 from .bridge_backend import auto_select_backend
@@ -117,6 +115,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "serve":
+        import uvicorn
+
         token = args.token or secrets.token_urlsafe(24)
         print_pairing_banner(args.host, args.port, token)
         app = create_app(backend=auto_select_backend(prefer_dry_run=args.dry_run), auth_token=token)

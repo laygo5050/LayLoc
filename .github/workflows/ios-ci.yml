@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install verification dependencies
-        run: python -m pip install pytest fastapi httpx pydantic cryptography pillow
+        run: python -m pip install -r Tools/LayLocBridge/requirements.txt pytest httpx cryptography pillow
       - name: Run static audit and protocol/bridge tests
         run: |
           python Build/generate_xcodeproj.py

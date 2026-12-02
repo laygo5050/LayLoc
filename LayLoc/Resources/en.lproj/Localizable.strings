@@ -141,6 +141,8 @@
 "settings.section.privacy_license" = "Privacy & License";
 "settings.privacy_statement" = "LayLoc is strictly local-first: zero location uploads, zero analytics or ad SDKs, Keychain-isolated credentials, and automatic log redaction.";
 
+"engine.local_tunnel.summary" = "Import your iPhone pairing file (.mobiledevicepairing) once and turn on LocalDevVPN / StosVPN to simulate global location completely offline without a PC.";
+"engine.local_tunnel.limitations" = "Limitations: Requires local loopback VPN (LocalDevVPN / StosVPN) ON and iOS Developer Mode enabled; reports isSimulatedBySoftware = true.";
 "engine.bridge.summary" = "Uses Apple's official developer location simulation via LayLocBridge (pymobiledevice3 / Xcode). No MFi credentials required; works cross-city.";
 "engine.bridge.limitations" = "Limitations: Requires companion host running LayLocBridge + iOS Developer Mode; reports isSimulatedBySoftware = true.";
 "engine.gpx.summary" = "Generates standard GPX 1.1 files and verifies route/coordinate kinematics inside LayLoc's QA harness without host or MFi dependencies.";
@@ -153,6 +155,7 @@
 "home.action.pair_and_start" = "Pair & Locate";
 "home.pill.pair_now" = "Unpaired · Tap to Pair";
 "home.pill.paired_ready" = "Paired · Ready";
+"home.pill.local_ready" = "No-PC Ready · LocalDevVPN";
 
 "pair.title" = "Pair Computer";
 "pair.status.connected" = "Computer Connected";
@@ -180,6 +183,17 @@
 "pair.qr.requesting_camera" = "Requesting camera access…";
 "pair.qr.camera_denied" = "Camera access denied. Enable Camera in Settings or use Nearby Discovery / Paste.";
 "pair.qr.no_camera" = "Camera unavailable on this device/simulator. Use Nearby Discovery or Paste instead.";
+"pair.local.section_title" = "No-PC Standalone (LocalDevVPN)";
+"pair.local.connected" = "Device Pairing File Ready";
+"pair.local.missing" = "Pairing File Not Imported";
+"pair.local.import_button" = "Import Pairing File (.mobiledevicepairing)";
+"pair.local.probe_button" = "Test LocalDevVPN Connection (10.7.0.1)";
+"pair.local.remove_button" = "Remove Pairing File";
+"pair.local.guide" = "1. Turn ON LocalDevVPN (or StosVPN) on your iPhone.\n2. Import your .mobiledevicepairing / .plist file once — afterwards you can simulate location anywhere without a computer.";
+"pair.local.host_label" = "Tunnel Loopback IP (default 10.7.0.1)";
+"pair.local.error.no_file" = "Please import a valid .mobiledevicepairing file first.";
+"pair.local.error.invalid_file" = "Selected file is not a valid Apple device pairing record (.mobiledevicepairing / .plist).";
+"pair.local.pc_fallback" = "Or use Companion PC Bridge (Optional)";
 
 "trajectory.more_options" = "More Route Options";
 "settings.section.pairing" = "Computer Pairing";

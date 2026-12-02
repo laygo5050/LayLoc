@@ -4,6 +4,8 @@ reference/
 # Build & Xcode artifacts
 build-output/
 DerivedData/
+Vendor/LayLocDeviceTunnel.xcframework/
+Rust/LayLocDeviceTunnel/target/
 *.ipa
 *.xcarchive
 *.app

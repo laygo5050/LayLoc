@@ -9,6 +9,8 @@ import SwiftUI
 public final class AppContainer: ObservableObject {
     private static let bridgeURLKey = "layloc.bridgeURL"
     private static let bridgeTokenAccount = "bridge.bearer.token"
+    private static let localTunnelHostIPKey = "layloc.localTunnelHostIP"
+    private static let localPairingAccount = "local.device.pairing.record"
 
     public let storage: LocalStorageManager
     public let logger: StructuredLogger
@@ -19,6 +21,7 @@ public final class AppContainer: ObservableObject {
     public let favoritesRepository: FavoritesRepository
     public let historyRepository: HistoryRepository
     public let searchService: MapSearchService
+    public let localTunnelEngine: LocalTunnelDVTEngine
     public let bridgeEngine: DeveloperHostBridgeEngine
     public let gpxEngine: CoreLocationGPXEngine
     public let mfiVirtualEngine: MFiVirtualAccessoryEngine
@@ -30,6 +33,8 @@ public final class AppContainer: ObservableObject {
     @Published public var isPaired: Bool = false
     @Published public var isBridgeDeviceAttached: Bool = false
     @Published public var pairStatusMessage: String?
+    @Published public var hasLocalPairingFile: Bool = false
+    @Published public var localPairingSummary: String?
     @Published public var selectedLanguage: AppLanguage {
         didSet {
             if selectedLanguage == .system {
@@ -56,12 +61,13 @@ public final class AppContainer: ObservableObject {
         let histRepo = HistoryRepository(storage: storage)
         let search = MapSearchService()
 
+        let localTunnel = LocalTunnelDVTEngine()
         let bridge = DeveloperHostBridgeEngine()
         let gpx = CoreLocationGPXEngine()
         let mfiVirtual = MFiVirtualAccessoryEngine(credentialProvider: credProvider)
         let externalMFi = ExternalMFiMonitorEngine(observer: observer)
 
-        let registry = LocationEngineRegistry(engines: [bridge, gpx, mfiVirtual, externalMFi])
+        let registry = LocationEngineRegistry(engines: [localTunnel, bridge, gpx, mfiVirtual, externalMFi])
         let coord = LocationEngineCoordinator(
             registry: registry,
             observer: observer,
@@ -80,6 +86,7 @@ public final class AppContainer: ObservableObject {
         self.favoritesRepository = favRepo
         self.historyRepository = histRepo
         self.searchService = search
+        self.localTunnelEngine = localTunnel
         self.bridgeEngine = bridge
         self.gpxEngine = gpx
         self.mfiVirtualEngine = mfiVirtual
@@ -110,6 +117,74 @@ public final class AppContainer: ObservableObject {
             bridge.bearerToken = token
             self.isPaired = !bridge.bridgeEndpointURLString.isEmpty
         }
+
+        if let savedHostIP = UserDefaults.standard.string(forKey: Self.localTunnelHostIPKey), !savedHostIP.isEmpty {
+            localTunnel.tunnelHostIP = savedHostIP
+        }
+        if let pairingData = try? vault.load(account: Self.localPairingAccount), !pairingData.isEmpty {
+            let validation = LocalTunnelDVTEngine.validatePairingRecord(pairingData)
+            if validation.ok {
+                localTunnel.pairingRecordData = pairingData
+                self.hasLocalPairingFile = true
+                if let udid = validation.udid, !udid.isEmpty {
+                    self.localPairingSummary = "UDID: \(udid)"
+                } else {
+                    self.localPairingSummary = L10n.tr("pair.local.connected")
+                }
+            }
+        }
+    }
+
+    public func importLocalPairingData(_ data: Data, hostIP: String? = nil) async -> Bool {
+        let validation = LocalTunnelDVTEngine.validatePairingRecord(data)
+        guard validation.ok else {
+            hasLocalPairingFile = false
+            localPairingSummary = validation.error ?? L10n.tr("pair.local.error.invalid_file")
+            return false
+        }
+        if let hostIP {
+            let cleanHost = hostIP.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleanHost.isEmpty {
+                localTunnelEngine.tunnelHostIP = cleanHost
+                UserDefaults.standard.set(cleanHost, forKey: Self.localTunnelHostIPKey)
+            }
+        }
+        localTunnelEngine.pairingRecordData = data
+        try? vault.save(data: data, account: Self.localPairingAccount)
+        coordinator.selectedEngineKind = .localTunnelDVT
+        hasLocalPairingFile = true
+        if let udid = validation.udid, !udid.isEmpty {
+            localPairingSummary = "UDID: \(udid)"
+        } else {
+            localPairingSummary = L10n.tr("pair.local.connected")
+        }
+        logger.log(.info, category: "Pairing", "Imported local device pairing file (\(data.count) bytes).")
+        _ = await probeLocalTunnel()
+        return true
+    }
+
+    public func importLocalPairingFile(at url: URL, hostIP: String? = nil) async -> Bool {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else {
+            localPairingSummary = L10n.tr("pair.local.error.invalid_file")
+            return false
+        }
+        return await importLocalPairingData(data, hostIP: hostIP)
+    }
+
+    public func probeLocalTunnel() async -> Bool {
+        let report = await localTunnelEngine.runSelfTest()
+        localPairingSummary = report.summary
+        logger.log(report.passed ? .info : .warning, category: "LocalTunnel", "Probe result: \(report.summary)")
+        return report.passed
+    }
+
+    public func removeLocalPairingFile() {
+        localTunnelEngine.pairingRecordData = nil
+        try? vault.delete(account: Self.localPairingAccount)
+        hasLocalPairingFile = false
+        localPairingSummary = nil
     }
 
     public func applyPairingLink(_ raw: String) async -> Bool {
@@ -225,12 +300,15 @@ public final class AppContainer: ObservableObject {
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url) else { return }
 
-        if url.pathExtension.lowercased() == "gpx" || url.pathExtension.lowercased() == "xml" {
+        let ext = url.pathExtension.lowercased()
+        if ext == "mobiledevicepairing" || ext == "mobilepair" || ext == "plist" {
+            Task { _ = await importLocalPairingData(data) }
+        } else if ext == "gpx" || ext == "xml" {
             if let route = try? GPXCodec.parse(data: data) {
                 saveRoute(route)
                 logger.log(.info, category: "Import", "Imported GPX route '\(route.name)' (\(route.points.count) pts).")
             }
-        } else if url.pathExtension.lowercased() == "json",
+        } else if ext == "json",
                   let bundle = try? BackupManager.decodeBackup(from: data) {
             let added = favoritesRepository.mergeImported(bundle.favorites)
             logger.log(.info, category: "Import", "Restored backup: merged \(added) new favorites.")

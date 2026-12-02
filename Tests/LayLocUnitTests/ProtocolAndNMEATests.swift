@@ -35,4 +35,10 @@ final class ProtocolAndNMEATests: XCTestCase {
         XCTAssertTrue(NMEA0183Generator.verifyChecksum(voidMap[1] ?? ""))
         XCTAssertTrue(NMEA0183Generator.verifyChecksum(voidMap[2] ?? ""))
     }
+
+    func testLocalTunnelNativeRustLibraryLinkedAndRejectsInvalidPairing() {
+        XCTAssertTrue(LocalTunnelDVTEngine.isNativeTunnelLinked)
+        let res = LocalTunnelDVTEngine.validatePairingRecord(Data("invalid".utf8))
+        XCTAssertFalse(res.ok)
+    }
 }

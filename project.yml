@@ -44,6 +44,8 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
     dependencies:
+      - framework: Vendor/LayLocDeviceTunnel.xcframework
+        embed: false
       - sdk: Security.framework
       - sdk: MapKit.framework
       - sdk: CoreLocation.framework

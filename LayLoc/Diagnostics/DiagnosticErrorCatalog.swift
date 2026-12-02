@@ -107,6 +107,40 @@ public enum DiagnosticErrorCatalog {
         )
     }
 
+    public static func localTunnelMissingPairing() -> StructuredSimulationError {
+        StructuredSimulationError(
+            code: "LL-TUNNEL-001",
+            category: .credential,
+            title: "Missing Device Pairing File / 缺少本机配对文件",
+            detail: "On-device LocalDevVPN location simulation requires your iPhone's .mobiledevicepairing file imported once.",
+            probableCauses: [
+                "No .mobiledevicepairing / .plist pairing file has been imported yet.",
+            ],
+            remediationSteps: [
+                "Tap Pair at the top and import your .mobiledevicepairing file from Files or AirDrop.",
+                "Ensure LocalDevVPN / StosVPN is turned ON in iOS VPN Settings.",
+            ]
+        )
+    }
+
+    public static func localTunnelFailed(detail: String) -> StructuredSimulationError {
+        StructuredSimulationError(
+            code: "LL-TUNNEL-002",
+            category: .bridge,
+            title: "On-Device Tunnel Error / 本机隧道连接失败",
+            detail: detail,
+            probableCauses: [
+                "LocalDevVPN / StosVPN is currently OFF or paused.",
+                "iOS Developer Mode is disabled, or pairing file does not match this device.",
+            ],
+            remediationSteps: [
+                "Open LocalDevVPN / StosVPN and ensure the VPN status icon is active.",
+                "Confirm iOS Settings -> Privacy & Security -> Developer Mode is ON.",
+                "Re-import the latest .mobiledevicepairing file generated from your PC/Mac.",
+            ]
+        )
+    }
+
     public static func distanceScreeningSuspected(deltaMeters: Double) -> StructuredSimulationError {
         StructuredSimulationError(
             code: "LL-SYS-001",

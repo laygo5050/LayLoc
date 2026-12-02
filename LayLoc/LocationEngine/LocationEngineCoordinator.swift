@@ -8,7 +8,7 @@ import UIKit
 
 @MainActor
 public final class LocationEngineCoordinator: ObservableObject {
-    @Published public var selectedEngineKind: EngineKind = .developerHostBridge {
+    @Published public var selectedEngineKind: EngineKind = .localTunnelDVT {
         didSet {
             UserDefaults.standard.set(selectedEngineKind.rawValue, forKey: "layloc.selectedEngine")
             refreshDiagnosticSnapshot()

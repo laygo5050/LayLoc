@@ -4,6 +4,7 @@
 import Foundation
 
 public enum EngineKind: String, CaseIterable, Codable, Identifiable, Sendable {
+    case localTunnelDVT
     case developerHostBridge
     case coreLocationGPX
     case mfiVirtualAccessory

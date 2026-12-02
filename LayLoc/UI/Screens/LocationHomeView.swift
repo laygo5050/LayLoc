@@ -29,7 +29,14 @@ public struct LocationHomeView: View {
     }
 
     private var needsPairing: Bool {
-        coordinator.selectedEngineKind == .developerHostBridge && !container.isPaired
+        switch coordinator.selectedEngineKind {
+        case .localTunnelDVT:
+            return !container.hasLocalPairingFile
+        case .developerHostBridge:
+            return !container.isPaired
+        case .coreLocationGPX, .mfiVirtualAccessory, .externalMFiMonitor:
+            return false
+        }
     }
 
     private var displayedTargetCoordinate: CLLocationCoordinate2D {
@@ -173,7 +180,11 @@ public struct LocationHomeView: View {
                         )
                     } else {
                         StatusPill(
-                            title: L10n.tr("home.pill.paired_ready"),
+                            title: L10n.tr(
+                                coordinator.selectedEngineKind == .localTunnelDVT
+                                    ? "home.pill.local_ready"
+                                    : "home.pill.paired_ready"
+                            ),
                             systemImage: "checkmark.circle.fill",
                             color: .green
                         )

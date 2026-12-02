@@ -7,6 +7,7 @@ LayLoc 遵守原始参考项目及所有引用开源技术的许可证要求，�
 | 项目 | 作者 | 许可证 | 用途说明 |
 | :--- | :--- | :--- | :--- |
 | [Reukix/Reloc](https://github.com/Reukix/Reloc) | Reukix | **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)** | iAP2 / MFi-v3 / NMEA-0183 协议栈、CoreAccessories 虚拟外设架构研究及衍生参考。LayLoc 整体以 `AGPL-3.0-only` 开源发布，完整协议文本见 [LICENSE](./LICENSE)。 |
+| [jkcoxson/idevice](https://github.com/jkcoxson/idevice) | Jackson Coxson | **MIT** | 纯 Rust 实现的 Lockdown / `CoreDeviceProxy` / RSD / DVT `LocationSimulation` 协议客户端（静态编译于 `Rust/LayLocDeviceTunnel/`，用于配合 LocalDevVPN 本机回环免电脑定位）。 |
 
 ## 2. iOS 原生系统框架（Apple SDK）
 

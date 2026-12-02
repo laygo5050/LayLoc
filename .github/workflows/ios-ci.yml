@@ -32,6 +32,12 @@ jobs:
         run: |
           mkdir -p build-output/logs release
           xcodebuild -version | tee build-output/logs/xcode_version.txt
+      - name: Setup Rust Toolchain for iOS
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,x86_64-apple-ios
+      - name: Build Rust LayLocDeviceTunnel XCFramework
+        run: bash Build/build_rust_xcframework.sh | tee build-output/logs/rust_xcframework.log
       - name: Install XcodeGen & Generate Project
         run: |
           brew install xcodegen

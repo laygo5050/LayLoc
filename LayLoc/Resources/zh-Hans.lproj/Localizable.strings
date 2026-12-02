@@ -141,6 +141,8 @@
 "settings.section.privacy_license" = "隐私与开源协议";
 "settings.privacy_statement" = "LayLoc 采用本地优先设计：不上传真实位置、收藏或轨迹，不含广告或统计 SDK，所有密钥仅存本地 Keychain，日志导出自动脱敏。";
 
+"engine.local_tunnel.summary" = "导入一次本机配对文件（.mobiledevicepairing），开启手机端 LocalDevVPN / StosVPN 后即可彻底脱离电脑纯单机改全局定位。";
+"engine.local_tunnel.limitations" = "限制：需搭配免费本地回环 VPN（LocalDevVPN / StosVPN）且设备开启开发者模式；CoreLocation 标记 isSimulatedBySoftware = true。";
 "engine.bridge.summary" = "通过配对电脑上的 LayLocBridge 调用 Apple 官方开发者定位模拟接口（pymobiledevice3 / Xcode），无需 MFi 凭据，支持跨城测试。";
 "engine.bridge.limitations" = "限制：需要电脑运行 LayLocBridge 且设备开启开发者模式；CoreLocation 标记 isSimulatedBySoftware = true。";
 "engine.gpx.summary" = "生成标准 GPX 1.1 文件并在应用内 QA 回放引擎中验证轨迹与坐标逻辑，适合无外设/无电脑的测试验证。";
@@ -153,6 +155,7 @@
 "home.action.pair_and_start" = "配对并开始";
 "home.pill.pair_now" = "未配对 · 点击配对";
 "home.pill.paired_ready" = "已配对 · 就绪";
+"home.pill.local_ready" = "免电脑单机 · 就绪";
 
 "pair.title" = "配对电脑";
 "pair.status.connected" = "已连接电脑";
@@ -180,6 +183,17 @@
 "pair.qr.requesting_camera" = "正在请求相机权限…";
 "pair.qr.camera_denied" = "未授予相机权限，请在系统设置中开启或使用上方“自动发现 / 粘贴”配对。";
 "pair.qr.no_camera" = "当前设备或模拟器无可用相机，请使用“自动发现电脑”或粘贴配对码。";
+"pair.local.section_title" = "无需电脑 · 本机配对（LocalDevVPN）";
+"pair.local.connected" = "已导入本机配对文件";
+"pair.local.missing" = "尚未导入配对文件";
+"pair.local.import_button" = "导入配对文件 (.mobiledevicepairing)";
+"pair.local.probe_button" = "检测 LocalDevVPN 连接 (10.7.0.1)";
+"pair.local.remove_button" = "移除本机配对文件";
+"pair.local.guide" = "1. 打开手机上的 LocalDevVPN（或 StosVPN）开启本地回环开关\n2. 只需导入一次你从电脑导出的 .mobiledevicepairing / .plist 文件，以后出门彻底不用连电脑即可全球定位";
+"pair.local.host_label" = "回环地址（默认 10.7.0.1）";
+"pair.local.error.no_file" = "请先导入本机配对文件（.mobiledevicepairing）。";
+"pair.local.error.invalid_file" = "所选文件不是有效的 Apple 设备配对文件（.mobiledevicepairing / .plist）。";
+"pair.local.pc_fallback" = "或使用「连电脑桥接」方式（备用）";
 
 "trajectory.more_options" = "更多路线选项";
 "settings.section.pairing" = "电脑配对";

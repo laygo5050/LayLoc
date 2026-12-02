@@ -12,7 +12,10 @@ command -v xcodebuild >/dev/null 2>&1 || { echo "ERROR: xcodebuild not found. ma
 command -v swift >/dev/null 2>&1 || { echo "ERROR: swift not found."; exit 1; }
 xcodebuild -version | tee "$LOG_DIR/xcode_version.txt"
 
-echo "=== [2/6] Generate Xcode Project ==="
+echo "=== [2/6] Build Rust Tunnel & Generate Xcode Project ==="
+if [ ! -d "Vendor/LayLocDeviceTunnel.xcframework" ]; then
+  bash Build/build_rust_xcframework.sh | tee "$LOG_DIR/rust_xcframework.log"
+fi
 if command -v xcodegen >/dev/null 2>&1; then
   xcodegen generate | tee "$LOG_DIR/xcodegen.log"
 else

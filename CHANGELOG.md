@@ -1,8 +1,13 @@
 # 版本变更记录 (CHANGELOG.md)
 
-## [1.0.0] - 2026-12-01
+## [1.0.0] - 2026-12-02
 
-### CI 验证与未签名 IPA 产出（GitHub Actions `Run #46689654811`）
+### 极简「安装 -> 配对 -> 定位」体验升级与全绿 CI 交付（GitHub Actions `Run #46779713216`）
+- **极简 3 Tab 界面**：整合主导航为「定位 / 路线 / 设置」，首页收敛为单一配对状态胶囊与“一键开始/停止定位”主按钮；收藏/历史、引擎切换、诊断日志与 MFi 凭据保险库收纳至「设置」二级页面。
+- **QR 扫码与 `layloc://pair` 一键配对**：升级 `Tools/LayLocBridge/cli.py`（启动打印局域网二维码及 Deep Link，提供 Windows `start_bridge.bat`）与 App 端 Keychain Token 持久化、`PairingSheet` 剪贴板/扫码自动识别配对。
+- **双端全绿 CI**：修复 `cli.py` `uvicorn` 延迟导入并统一安装 `Tools/LayLocBridge/requirements.txt`，在 [Run #46779713216](https://github.com/laygo5050/LayLoc/actions/runs/46779713216)（Commit `278df01`）实现 Windows（15/15 `pytest` + 68 文件静态审计）与 `macos-15-intel`（`XCTest` + 3 Tab `XCUITest` + `LayLoc-unsigned-ipa` `862,455` bytes）全绿通过。
+
+### CI 基线验证（GitHub Actions `Run #46689654811`）
 - 修复 `MFiVirtualAccessoryEngine` `@MainActor` 并发隔离、`RouteStorageSecurityTests` 暂停速度断言、`LocationEngineLifecycleTests` 弱引用释放范围以及 `Info.plist`/`PrivacyGuard` 局域网桥接支持。
 - 在 GitHub Actions `macos-15-intel` + `windows-latest` 全绿通过：`LayLocUnitTests` + `LayLocUITests` 模拟器测试通过，产出 `LayLoc-unsigned-ipa`（`828,406` bytes）与 `xcode-build-logs`。
 

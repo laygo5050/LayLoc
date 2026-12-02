@@ -2,6 +2,11 @@
 
 ## [1.0.0] - 2026-12-02
 
+### 方案 1：LocalDevVPN 免电脑本机单机定位（嵌入式 Rust `idevice 0.1.68` DVT 隧道，GitHub Actions `Run #46792138800`）
+- **嵌入式 Rust 设备隧道库 (`Rust/LayLocDeviceTunnel/`)**：集成 `idevice 0.1.68`（`CoreDeviceProxy` 软件隧道 + `RsdHandshake` + DVT `LocationSimulationClient` 5 秒保活 + iOS 16 `simulatelocation` 兼容），新增 `Build/build_rust_xcframework.sh` 编译生成 `aarch64-apple-ios` + 模拟器通用 `LayLocDeviceTunnel.xcframework`。
+- **免电脑单机引擎 (`LocalTunnelDVTEngine`)**：设为默认首选引擎，支持导入一次 `.mobiledevicepairing` / `.mobilepair` / `.plist` 配对文件写入 Keychain，开启 LocalDevVPN / StosVPN（`10.7.0.1`）即可脱离电脑全球定位；`Info.plist` 注册配对文件关联类型支持从「文件 / 隔空投送 / 微信」直接导入。
+- **双端全绿 CI**：在 [Run #46792138800](https://github.com/laygo5050/LayLoc/actions/runs/46792138800)（Commit `83d7a18`）实现 Windows（17/17 `pytest` + 71 文件静态审计）与 `macos-15-intel`（Rust XCFramework 交叉编译 + `LayLocUnitTests` 含 Swift→Rust FFI 联调测试 + `LayLocUITests` + `LayLoc-unsigned-ipa` `2,406,676` bytes）全绿通过。
+
 ### 局域网自动发现、内置扫一扫与 `/pair` 网页二维码配对升级（GitHub Actions `Run #46783974927`）
 - **免复制一键配对**：新增电脑端 `BridgeDiscoveryResponder`（UDP 18493 广播发现 + 多网卡真实 Wi-Fi/热点优先排序）、`POST /v1/pair/claim` 一键配对端点与 `GET /pair` 本地高对比度 SVG 二维码网页（`start_bridge.bat` 启动后自动弹出浏览器并自动补装缺失依赖）。
 - **iOS 内置扫码与发现**：新增 `BridgeDiscoveryService.swift`（UDP 广播搜索同一网络下电脑）、`QRScannerView.swift`（原生 `AVFoundation` 扫码）、`Info.plist` 相机与本地网络权限声明；分离“网络配对成功”与“USB/`tunneld` 就绪”校验状态，无需先插线即可完成配对。

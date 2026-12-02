@@ -7,13 +7,13 @@
   "deliverables": [
     {
       "path": "ACCEPTANCE_STATUS.md",
-      "size_bytes": 1956,
-      "sha256": "e916329dff06164457ead220539740d5c80d7a3c366e2e16e30fcf57c06b4757"
+      "size_bytes": 1999,
+      "sha256": "eae09a81ce63e820ba20162d437f783119cc231dbfcb67c97cbbe28826c74268"
     },
     {
       "path": "LayLoc-source-v1.0.0.zip",
-      "size_bytes": 220931,
-      "sha256": "8e6c488a2e464ef9e35c33cc1b8f2d50d672b55309426997bf78067d2ad32e74"
+      "size_bytes": 221806,
+      "sha256": "d7dd6224a71551d34e2b96849a42c5672c047d60ecc70199e878364f0e8c1425"
     },
     {
       "path": "LayLocBridge-v1.0.0.zip",
@@ -33,7 +33,7 @@
     {
       "path": "reports/pytest_report.txt",
       "size_bytes": 5590,
-      "sha256": "99ef38450e18e1d1a2b5c515d9f00d1e23db642689d9041cc93df9642bc4006d"
+      "sha256": "675598f29de61fc11e5940f2796e8886545945f8831f0b29f2e510ab42713878"
     },
     {
       "path": "reports/SECURITY.md",
@@ -42,8 +42,8 @@
     },
     {
       "path": "reports/TEST_REPORT.md",
-      "size_bytes": 8054,
-      "sha256": "a55acdb24a1a37e97bef40c88543e2789c10590ae91ab6de8da8a5c1111e1a53"
+      "size_bytes": 8341,
+      "sha256": "e43541ce7ab603fc7aabaf0a7a3c824a20d2db7b22094374bad24f82b2fdc668"
     },
     {
       "path": "ui_previews/01_location_home_dark.png",

@@ -29,7 +29,7 @@
 | `test_companion_bridge.py` | `test_one_tap_pair_claim_and_qr_page` | `POST /v1/pair/claim` 免复制领令牌、开关窗鉴权及 `/pair` SVG 二维码网页 | PASSED |
 | `test_companion_bridge.py` | `test_udp_discovery_responder` | `BridgeDiscoveryResponder` UDP `LAYLOC_DISCOVER` 局域网广播发现响应 | PASSED |
 | `test_companion_bridge.py` | `test_bridge_auth_and_location_lifecycle` | FastAPI 401 鉴权、422 越界拦截、`device_attached=false` 诚实标注、GPX 端点与 WebSocket 流 | PASSED |
-| `test_static_project_audit.py` | `test_full_ios_project_static_audit_passes` | 70 个 iOS 文件括号平衡、Swift 显式导入、`pbxproj` 注册、`Info.plist`、172 组中英 Key 100% 一致性及隐私安全扫描 | PASSED |
+| `test_static_project_audit.py` | `test_full_ios_project_static_audit_passes` | 71 个 iOS 文件括号平衡、Swift 显式导入、`pbxproj` 注册、`Info.plist`、186 组中英 Key 100% 一致性及隐私安全扫描 | PASSED |
 
 ---
 
@@ -55,13 +55,14 @@
 
 ## 3. macOS 云端 Xcode 编译与 iOS Simulator 自动化测试（已实测通过）
 
-- **最新 GitHub Actions 全绿运行记录**：[Run #46783974927](https://github.com/laygo5050/LayLoc/actions/runs/46783974927)（Commit `83187b0`，Runner：`macos-15-intel` + `windows-latest`）
+- **最新 GitHub Actions 全绿运行记录**：[Run #46792138800](https://github.com/laygo5050/LayLoc/actions/runs/46792138800)（Commit `83d7a18`，Runner：`macos-15-intel` + `windows-latest`）
 - **实测结果**：
+  - **Rust `LayLocDeviceTunnel.xcframework` 交叉编译**：**PASSED (`success`)**（`idevice 0.1.68` 静态库，`aarch64-apple-ios` 真机 + `x86_64-apple-ios` 模拟器）
   - **Debug 编译 + `LayLocUnitTests` + `LayLocUITests`（iOS Simulator）**：**PASSED (`success`)**
-    - 覆盖：`CoordinateAndGeodesicTests`、`ProtocolAndNMEATests`、`RouteStorageSecurityTests`、`LocationEngineLifecycleTests`（含弱引用防内存泄漏校验）、`LayLocPerformanceTests` 与 `LayLocUITests`（极简 3 Tab 主导航、一键配对入口 `home.pair_button` 与界面启动）。
+    - 覆盖：`CoordinateAndGeodesicTests`、`ProtocolAndNMEATests`（含 `testLocalTunnelNativeRustLibraryLinkedAndRejectsInvalidPairing` 实测 Swift→Rust C-FFI 链接与校验）、`RouteStorageSecurityTests`、`LocationEngineLifecycleTests`、`LayLocPerformanceTests` 与 `LayLocUITests`。
   - **Release `iphoneos`（`arm64` 未签名）编译与打包**：**PASSED (`success`)**
-  - **产出产物**：`LayLoc-unsigned-ipa`（`934,655` bytes）与 `xcode-build-logs`（`30,957` bytes）。
-  - **历史全绿记录**：[Run #46779713216](https://github.com/laygo5050/LayLoc/actions/runs/46779713216)（`278df01`，`862,455` bytes）、[Run #46689654811](https://github.com/laygo5050/LayLoc/actions/runs/46689654811)（`6133129`，`828,406` bytes）。
+  - **产出产物**：`LayLoc-unsigned-ipa`（`2,406,676` bytes）与 `xcode-build-logs`（`33,096` bytes）。
+  - **历史全绿记录**：[Run #46783974927](https://github.com/laygo5050/LayLoc/actions/runs/46783974927)（`83187b0`，`934,655` bytes）、[Run #46779713216](https://github.com/laygo5050/LayLoc/actions/runs/46779713216)（`278df01`，`862,455` bytes）、[Run #46689654811](https://github.com/laygo5050/LayLoc/actions/runs/46689654811)（`6133129`，`828,406` bytes）。
   - **缺陷 #5（CI 实测闭环）**：在 Commit `6a0fad3` CI 验证时发现 `MFiVirtualAccessoryEngine.swift` 的 `@MainActor` 隔离问题与 `RouteStorageSecurityTests`/`LocationEngineLifecycleTests` 的两处断言缺陷，已分别于 `6a0fad3` 与 `893b65d` 修复；另在 `1387e6f` 修复 `LayLocBridge/cli.py` 顶层 `uvicorn` 延迟导入并统一 CI 依赖清单，经 `278df01` 双端全绿验证通过。
 
 ---

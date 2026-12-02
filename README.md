@@ -7,6 +7,7 @@
 ## 核心特性
 
 1. **可替换多引擎定位架构 (`LocationEngine`)**
+   - **LocalDevVPN 免电脑本机引擎（默认）**：内置基于 Rust `idevice 0.1.68` 编译的 `LayLocDeviceTunnel.xcframework`。仅需导入一次 `.mobiledevicepairing` 配对文件并开启 `LocalDevVPN` / `StosVPN`（`10.7.0.1`），即可彻底脱离电脑纯手机改全局定位（支持跨城）。
    - **Developer Host Bridge 引擎**：配合 `Tools/LayLocBridge` 调用 Apple 官方开发者定位模拟接口（`pymobiledevice3 dvt` / `xcrun simctl`），无需 MFi 凭据、无 15 km `CLNmeaScreener` 阻断，清晰显示 `isSimulatedBySoftware = true`。
    - **CoreLocation GPX 测试引擎**：导出标准 GPX 1.1 并在应用/Xcode 测试沙盒内进行确定性验证。
    - **MFi-v3 虚拟外设引擎**：严格实现 `CoreAccessories` (`LLVirtualAccessoryTransport`) + `iAP2` (`LLIAP2Wire` / `IAP2LinkSession`) + `MFi-v3` (`LLMFiSigner` ECDSA P-256) + `NMEA-0183`（`$GPGGA` / `$GPRMC` + EGM96 + 优雅降级恢复）。**绝不内置或伪造私钥，需用户合法导入自有授权凭据。**
@@ -23,7 +24,7 @@
 
 ## 当前交付与验收状态
 
-> **诚实说明**：本项目已在 **Windows 11** 完成全量协议/桥接/静态审计测试（`pytest` **17/17** 通过），并在 **GitHub Actions (`macos-15-intel`, [Run #46783974927](https://github.com/laygo5050/LayLoc/actions/runs/46783974927))** 完成 Xcode Debug/Release 编译、`LayLocUnitTests` + `LayLocUITests` iOS 模拟器全量通过以及未签名 `LayLoc-unsigned.ipa`（`934,655` bytes）打包；因当前无已连接的物理 iPhone/iPad 及 Apple 官方 MFi-v3 授权凭据，**物理真机定位验收尚未执行（状态标注为 Pending）**。详见 [BLOCKERS.md](./BLOCKERS.md) 与 [release/ACCEPTANCE_STATUS.md](./release/ACCEPTANCE_STATUS.md)。
+> **诚实说明**：本项目已在 **Windows 11** 完成全量协议/桥接/静态审计测试（`pytest` **17/17** 通过），并在 **GitHub Actions (`macos-15-intel`, [Run #46792138800](https://github.com/laygo5050/LayLoc/actions/runs/46792138800))** 完成 Rust `LayLocDeviceTunnel.xcframework` 交叉编译、Xcode Debug/Release 编译、`LayLocUnitTests` + `LayLocUITests` iOS 模拟器全量通过以及未签名 `LayLoc-unsigned.ipa`（`2,406,676` bytes）打包；因当前无已连接的物理 iPhone/iPad 及 Apple 官方 MFi-v3 授权凭据，**物理真机定位验收尚未执行（状态标注为 Pending）**。详见 [BLOCKERS.md](./BLOCKERS.md) 与 [release/ACCEPTANCE_STATUS.md](./release/ACCEPTANCE_STATUS.md)。
 
 ---
 

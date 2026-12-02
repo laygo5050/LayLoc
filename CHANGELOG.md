@@ -2,6 +2,12 @@
 
 ## [1.0.0] - 2026-12-02
 
+### 局域网自动发现、内置扫一扫与 `/pair` 网页二维码配对升级（GitHub Actions `Run #46783974927`）
+- **免复制一键配对**：新增电脑端 `BridgeDiscoveryResponder`（UDP 18493 广播发现 + 多网卡真实 Wi-Fi/热点优先排序）、`POST /v1/pair/claim` 一键配对端点与 `GET /pair` 本地高对比度 SVG 二维码网页（`start_bridge.bat` 启动后自动弹出浏览器并自动补装缺失依赖）。
+- **iOS 内置扫码与发现**：新增 `BridgeDiscoveryService.swift`（UDP 广播搜索同一网络下电脑）、`QRScannerView.swift`（原生 `AVFoundation` 扫码）、`Info.plist` 相机与本地网络权限声明；分离“网络配对成功”与“USB/`tunneld` 就绪”校验状态，无需先插线即可完成配对。
+- **iOS 17+/18+ `tunneld` 适配**：`PyMobileDevice3Backend` 优先通过 `python -m pymobiledevice3` 调用并自动探测 `127.0.0.1:49151` `tunneld` 与 `--tunnel ""`。
+- **双端全绿 CI**：在 [Run #46783974927](https://github.com/laygo5050/LayLoc/actions/runs/46783974927)（Commit `83187b0`）实现 Windows（17/17 `pytest` + 70 文件静态审计）与 `macos-15-intel`（`XCTest` + `XCUITest` + `LayLoc-unsigned-ipa` `934,655` bytes）一次全绿通过。
+
 ### 极简「安装 -> 配对 -> 定位」体验升级与全绿 CI 交付（GitHub Actions `Run #46779713216`）
 - **极简 3 Tab 界面**：整合主导航为「定位 / 路线 / 设置」，首页收敛为单一配对状态胶囊与“一键开始/停止定位”主按钮；收藏/历史、引擎切换、诊断日志与 MFi 凭据保险库收纳至「设置」二级页面。
 - **QR 扫码与 `layloc://pair` 一键配对**：升级 `Tools/LayLocBridge/cli.py`（启动打印局域网二维码及 Deep Link，提供 Windows `start_bridge.bat`）与 App 端 Keychain Token 持久化、`PairingSheet` 剪贴板/扫码自动识别配对。

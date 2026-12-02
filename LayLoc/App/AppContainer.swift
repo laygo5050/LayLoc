@@ -151,6 +151,13 @@ public final class AppContainer: ObservableObject {
         }
     }
 
+    public func updateLocalTunnelHostIP(_ raw: String) {
+        let cleanHost = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanHost.isEmpty else { return }
+        localTunnelEngine.tunnelHostIP = cleanHost
+        UserDefaults.standard.set(cleanHost, forKey: Self.localTunnelHostIPKey)
+    }
+
     public func importLocalPairingData(_ data: Data, hostIP: String? = nil) async -> Bool {
         let validation = LocalTunnelDVTEngine.validatePairingRecord(data)
         guard validation.ok else {
@@ -159,11 +166,7 @@ public final class AppContainer: ObservableObject {
             return false
         }
         if let hostIP {
-            let cleanHost = hostIP.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !cleanHost.isEmpty {
-                localTunnelEngine.tunnelHostIP = cleanHost
-                UserDefaults.standard.set(cleanHost, forKey: Self.localTunnelHostIPKey)
-            }
+            updateLocalTunnelHostIP(hostIP)
         }
         localTunnelEngine.pairingRecordData = data
         try? vault.save(data: data, account: Self.localPairingAccount)

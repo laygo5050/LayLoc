@@ -17,6 +17,7 @@ public struct PairingSheet: View {
     @State private var showManualFields: Bool = false
     @State private var showQRScanner: Bool = false
     @State private var showPairingImporter: Bool = false
+    @State private var showRemoveConfirm: Bool = false
     @State private var isTesting: Bool = false
 
     public init(container: AppContainer) {
@@ -60,10 +61,7 @@ public struct PairingSheet: View {
                             Task {
                                 isTesting = true
                                 defer { isTesting = false }
-                                let cleanIP = tunnelHostText.trimmingCharacters(in: .whitespacesAndNewlines)
-                                if !cleanIP.isEmpty {
-                                    container.localTunnelEngine.tunnelHostIP = cleanIP
-                                }
+                                container.updateLocalTunnelHostIP(tunnelHostText)
                                 let ok = await container.probeLocalTunnel()
                                 if ok {
                                     container.coordinator.selectedEngineKind = .localTunnelDVT
@@ -78,12 +76,32 @@ public struct PairingSheet: View {
                         }
                         .disabled(isTesting)
 
-                        TextField(L10n.tr("pair.local.host_label"), text: $tunnelHostText)
-                            .keyboardType(.numbersAndPunctuation)
-                            .textInputAutocapitalization(.never)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L10n.tr("pair.local.host_label"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            TextField("10.7.0.1", text: $tunnelHostText)
+                                .textFieldStyle(.roundedBorder)
+                                .keyboardType(.numbersAndPunctuation)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled(true)
+                                .onChange(of: tunnelHostText) { newValue in
+                                    container.updateLocalTunnelHostIP(newValue)
+                                }
+                        }
 
                         Button(L10n.tr("pair.local.remove_button"), role: .destructive) {
-                            container.removeLocalPairingFile()
+                            showRemoveConfirm = true
+                        }
+                        .confirmationDialog(
+                            L10n.tr("pair.local.remove_button"),
+                            isPresented: $showRemoveConfirm,
+                            titleVisibility: .visible
+                        ) {
+                            Button(L10n.tr("pair.local.remove_button"), role: .destructive) {
+                                container.removeLocalPairingFile()
+                            }
+                            Button(L10n.tr("common.cancel"), role: .cancel) {}
                         }
                     }
 

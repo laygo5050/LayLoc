@@ -571,11 +571,11 @@ async fn probe_async(host_spec: String, parsed: ParsedPairing) -> Value {
 
     let mut rp_error: Option<(String, String)> = None;
     if let Some(rp_file) = parsed.rp.clone() {
-        match connect_remote_pairing_tunnel(addr, &rp_ports, rp_file).await {
+        match Box::pin(connect_remote_pairing_tunnel(addr, &rp_ports, rp_file)).await {
             Ok(tun) => {
                 let rp_port = tun.rp_port;
                 let _rp_keepalive = tun.rp_client;
-                match probe_dvt_over_adapter(tun.adapter, tun.rsd_port).await {
+                match Box::pin(probe_dvt_over_adapter(tun.adapter, tun.rsd_port)).await {
                     Ok(()) => {
                         return json!({
                             "ok": true,
@@ -634,7 +634,7 @@ async fn probe_async(host_spec: String, parsed: ParsedPairing) -> Value {
         });
     }
 
-    match timeout(Duration::from_secs(12), CoreDeviceProxy::connect(&provider)).await {
+    match timeout(Duration::from_secs(12), Box::pin(CoreDeviceProxy::connect(&provider))).await {
         Ok(Ok(proxy)) => {
             let rsd_port = proxy.tunnel_info().server_rsd_port;
             let adapter = match proxy.create_software_tunnel() {
@@ -647,7 +647,7 @@ async fn probe_async(host_spec: String, parsed: ParsedPairing) -> Value {
                     });
                 }
             };
-            match probe_dvt_over_adapter(adapter, rsd_port).await {
+            match Box::pin(probe_dvt_over_adapter(adapter, rsd_port)).await {
                 Ok(()) => json!({
                     "ok": true,
                     "mode": "dvt_rsd",
@@ -662,7 +662,7 @@ async fn probe_async(host_spec: String, parsed: ParsedPairing) -> Value {
             }
         }
         Ok(Err(proxy_err)) => {
-            match timeout(Duration::from_secs(8), LocationSimulationService::connect(&provider)).await {
+            match timeout(Duration::from_secs(8), Box::pin(LocationSimulationService::connect(&provider))).await {
                 Ok(Ok(_legacy)) => json!({
                     "ok": true,
                     "mode": "legacy_lockdown",
@@ -709,9 +709,9 @@ async fn run_session_loop(
 
     let mut rp_error: Option<(String, String)> = None;
     if let Some(rp_file) = parsed.rp.clone() {
-        match connect_remote_pairing_tunnel(addr, &rp_ports, rp_file).await {
+        match Box::pin(connect_remote_pairing_tunnel(addr, &rp_ports, rp_file)).await {
             Ok(tun) => {
-                run_dvt_session_loop(
+                Box::pin(run_dvt_session_loop(
                     tun.adapter,
                     tun.rsd_port,
                     "remote_pairing_dvt".to_string(),
@@ -720,7 +720,7 @@ async fn run_session_loop(
                     init_tx,
                     cmd_rx,
                     Some(tun.rp_client),
-                )
+                ))
                 .await;
                 return;
             }
@@ -760,7 +760,7 @@ async fn run_session_loop(
         return;
     }
 
-    match timeout(Duration::from_secs(12), CoreDeviceProxy::connect(&provider)).await {
+    match timeout(Duration::from_secs(12), Box::pin(CoreDeviceProxy::connect(&provider))).await {
         Ok(Ok(proxy)) => {
             let rsd_port = proxy.tunnel_info().server_rsd_port;
             let adapter = match proxy.create_software_tunnel() {
@@ -773,7 +773,7 @@ async fn run_session_loop(
                     return;
                 }
             };
-            run_dvt_session_loop(
+            Box::pin(run_dvt_session_loop(
                 adapter,
                 rsd_port,
                 "dvt_rsd".to_string(),
@@ -782,12 +782,12 @@ async fn run_session_loop(
                 init_tx,
                 cmd_rx,
                 None,
-            )
+            ))
             .await;
             return;
         }
         Ok(Err(proxy_err)) => {
-            match timeout(Duration::from_secs(10), LocationSimulationService::connect(&provider)).await {
+            match timeout(Duration::from_secs(10), Box::pin(LocationSimulationService::connect(&provider))).await {
                 Ok(Ok(mut legacy_client)) => {
                     let lat_s = format!("{initial_lat:.7}");
                     let lon_s = format!("{initial_lon:.7}");
@@ -878,7 +878,36 @@ pub extern "C" fn layloc_tunnel_probe(host_ip: *const c_char, bytes: *const u8, 
             Ok(p) => p,
             Err(err) => return json!({"ok": false, "code": "INVALID_PAIRING", "error": err}),
         };
-        runtime().block_on(probe_async(host, pairing))
+        let handle = match std::thread::Builder::new()
+            .name("layloc-tunnel-probe".to_string())
+            .stack_size(4 * 1024 * 1024)
+            .spawn(move || {
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    runtime().block_on(Box::pin(probe_async(host, pairing)))
+                }))
+            }) {
+            Ok(h) => h,
+            Err(err) => {
+                return json!({
+                    "ok": false,
+                    "code": "THREAD_SPAWN_FAILED",
+                    "error": format!("Failed to spawn tunnel probe thread: {err}"),
+                });
+            }
+        };
+        match handle.join() {
+            Ok(Ok(val)) => val,
+            Ok(Err(payload)) => json!({
+                "ok": false,
+                "code": "NATIVE_PANIC",
+                "error": format!("Native tunnel panicked: {}", panic_payload_message(payload)),
+            }),
+            Err(_) => json!({
+                "ok": false,
+                "code": "PROBE_ABORTED",
+                "error": "Tunnel probe worker thread aborted unexpectedly.",
+            }),
+        }
     })
 }
 
@@ -1128,5 +1157,25 @@ mod tests {
         let (addr3, ports3) = parse_host_target("10.7.0.1:51234, 49152, 51234").unwrap();
         assert_eq!(addr3, "10.7.0.1".parse::<IpAddr>().unwrap());
         assert_eq!(ports3, vec![51234, 49152]);
+    }
+
+    #[test]
+    fn probe_from_small_stack_thread_does_not_overflow() {
+        let rp = RpPairingFile::generate("LayLoc-SmallStack-Test");
+        let bytes = rp.to_bytes();
+
+        let handle = std::thread::Builder::new()
+            .name("small-stack-probe-caller".to_string())
+            .stack_size(256 * 1024)
+            .spawn(move || {
+                let host = CString::new("127.0.0.1:1").unwrap();
+                let ptr = layloc_tunnel_probe(host.as_ptr(), bytes.as_ptr(), bytes.len());
+                unsafe { take_c_json(ptr) }
+            })
+            .expect("spawn small-stack caller thread");
+
+        let parsed = handle.join().expect("small-stack probe caller should not overflow");
+        assert_eq!(parsed["ok"], Value::Bool(false));
+        assert_eq!(parsed["code"], Value::String("VPN_OFF".to_string()));
     }
 }

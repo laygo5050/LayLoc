@@ -66,6 +66,30 @@ fn to_c_json(value: Value) -> *mut c_char {
         .into_raw()
 }
 
+fn panic_payload_message(payload: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(s) = payload.downcast_ref::<&str>() {
+        (*s).to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "unknown panic".to_string()
+    }
+}
+
+fn ffi_json_guard<F>(f: F) -> *mut c_char
+where
+    F: FnOnce() -> Value,
+{
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(val) => to_c_json(val),
+        Err(payload) => to_c_json(json!({
+            "ok": false,
+            "code": "NATIVE_PANIC",
+            "error": format!("Native tunnel panicked: {}", panic_payload_message(payload)),
+        })),
+    }
+}
+
 fn parse_host_ip(host_ip: *const c_char) -> Result<String, String> {
     if host_ip.is_null() {
         return Ok("10.7.0.1".to_string());
@@ -410,33 +434,34 @@ async fn run_session_loop(
 
 #[no_mangle]
 pub extern "C" fn layloc_tunnel_validate_pairing(bytes: *const u8, len: usize) -> *mut c_char {
-    match parse_pairing_bytes(bytes, len) {
-        Ok(pf) => to_c_json(json!({
+    ffi_json_guard(|| match parse_pairing_bytes(bytes, len) {
+        Ok(pf) => json!({
             "ok": true,
             "udid": pf.udid,
             "host_id": pf.host_id,
             "system_buid": pf.system_buid,
-        })),
-        Err(err) => to_c_json(json!({
+        }),
+        Err(err) => json!({
             "ok": false,
             "code": "INVALID_PAIRING",
             "error": err,
-        })),
-    }
+        }),
+    })
 }
 
 #[no_mangle]
 pub extern "C" fn layloc_tunnel_probe(host_ip: *const c_char, bytes: *const u8, len: usize) -> *mut c_char {
-    let host = match parse_host_ip(host_ip) {
-        Ok(h) => h,
-        Err(err) => return to_c_json(json!({"ok": false, "code": "INVALID_HOST", "error": err})),
-    };
-    let pairing = match parse_pairing_bytes(bytes, len) {
-        Ok(p) => p,
-        Err(err) => return to_c_json(json!({"ok": false, "code": "INVALID_PAIRING", "error": err})),
-    };
-    let result = runtime().block_on(probe_async(host, pairing));
-    to_c_json(result)
+    ffi_json_guard(|| {
+        let host = match parse_host_ip(host_ip) {
+            Ok(h) => h,
+            Err(err) => return json!({"ok": false, "code": "INVALID_HOST", "error": err}),
+        };
+        let pairing = match parse_pairing_bytes(bytes, len) {
+            Ok(p) => p,
+            Err(err) => return json!({"ok": false, "code": "INVALID_PAIRING", "error": err}),
+        };
+        runtime().block_on(probe_async(host, pairing))
+    })
 }
 
 #[no_mangle]
@@ -447,140 +472,153 @@ pub extern "C" fn layloc_tunnel_start_or_update(
     latitude: f64,
     longitude: f64,
 ) -> *mut c_char {
-    let host = match parse_host_ip(host_ip) {
-        Ok(h) => h,
-        Err(err) => return to_c_json(json!({"ok": false, "code": "INVALID_HOST", "error": err})),
-    };
+    ffi_json_guard(|| {
+        let host = match parse_host_ip(host_ip) {
+            Ok(h) => h,
+            Err(err) => return json!({"ok": false, "code": "INVALID_HOST", "error": err}),
+        };
 
-    let existing_tx = {
-        let mut guard = active_session().lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(sess) = guard.as_ref() {
-            if sess.host_ip == host {
-                Some(sess.cmd_tx.clone())
+        let existing_tx = {
+            let mut guard = active_session().lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(sess) = guard.as_ref() {
+                if sess.host_ip == host {
+                    Some(sess.cmd_tx.clone())
+                } else {
+                    let old = guard.take();
+                    drop(old);
+                    None
+                }
             } else {
-                let old = guard.take();
-                drop(old);
                 None
             }
-        } else {
-            None
-        }
-    };
+        };
 
-    if let Some(tx) = existing_tx {
-        let updated = runtime().block_on(async move {
-            let (reply_tx, reply_rx) = oneshot::channel();
-            if tx
-                .send(SessionCommand::Update {
-                    latitude,
-                    longitude,
-                    reply: reply_tx,
-                })
-                .await
-                .is_err()
-            {
-                return None;
-            }
-            match timeout(Duration::from_secs(10), reply_rx).await {
-                Ok(Ok(res)) => Some(res),
-                _ => Some(Err("Location update timed out".to_string())),
-            }
-        });
-
-        match updated {
-            Some(Ok(())) => {
-                return to_c_json(json!({
-                    "ok": true,
-                    "mode": "dvt_rsd",
-                    "code": "OK",
-                }));
-            }
-            Some(Err(_)) | None => {
-                let mut guard = active_session().lock().unwrap_or_else(|e| e.into_inner());
-                *guard = None;
-            }
-        }
-    }
-
-    let pairing = match parse_pairing_bytes(bytes, len) {
-        Ok(p) => p,
-        Err(err) => return to_c_json(json!({"ok": false, "code": "INVALID_PAIRING", "error": err})),
-    };
-
-    let (init_tx, init_rx) = oneshot::channel();
-    let (cmd_tx, cmd_rx) = mpsc::channel(32);
-    let host_clone = host.clone();
-    std::thread::Builder::new()
-        .name("layloc-tunnel-session".to_string())
-        .spawn(move || {
-            runtime().block_on(run_session_loop(
-                host_clone,
-                pairing,
-                latitude,
-                longitude,
-                init_tx,
-                cmd_rx,
-            ));
-        })
-        .ok();
-
-    match runtime().block_on(timeout(Duration::from_secs(18), init_rx)) {
-        Ok(Ok(Ok(mode))) => {
-            let mut guard = active_session().lock().unwrap_or_else(|e| e.into_inner());
-            *guard = Some(ActiveSession {
-                host_ip: host,
-                cmd_tx,
+        if let Some(tx) = existing_tx {
+            let updated = runtime().block_on(async move {
+                let (reply_tx, reply_rx) = oneshot::channel();
+                if tx
+                    .send(SessionCommand::Update {
+                        latitude,
+                        longitude,
+                        reply: reply_tx,
+                    })
+                    .await
+                    .is_err()
+                {
+                    return None;
+                }
+                match timeout(Duration::from_secs(10), reply_rx).await {
+                    Ok(Ok(res)) => Some(res),
+                    _ => Some(Err("Location update timed out".to_string())),
+                }
             });
-            to_c_json(json!({
-                "ok": true,
-                "mode": mode,
-                "code": "OK",
-            }))
+
+            match updated {
+                Some(Ok(())) => {
+                    return json!({
+                        "ok": true,
+                        "mode": "dvt_rsd",
+                        "code": "OK",
+                    });
+                }
+                Some(Err(_)) | None => {
+                    let mut guard = active_session().lock().unwrap_or_else(|e| e.into_inner());
+                    *guard = None;
+                }
+            }
         }
-        Ok(Ok(Err((code, err)))) => to_c_json(json!({
-            "ok": false,
-            "code": code,
-            "error": err,
-        })),
-        Ok(Err(_)) => to_c_json(json!({
-            "ok": false,
-            "code": "SESSION_ABORTED",
-            "error": "Tunnel background task terminated unexpectedly.",
-        })),
-        Err(_) => to_c_json(json!({
-            "ok": false,
-            "code": "TIMEOUT",
-            "error": "Timed out starting on-device location tunnel.",
-        })),
-    }
+
+        let pairing = match parse_pairing_bytes(bytes, len) {
+            Ok(p) => p,
+            Err(err) => return json!({"ok": false, "code": "INVALID_PAIRING", "error": err}),
+        };
+
+        let (init_tx, init_rx) = oneshot::channel();
+        let (cmd_tx, cmd_rx) = mpsc::channel(32);
+        let host_clone = host.clone();
+        if let Err(err) = std::thread::Builder::new()
+            .name("layloc-tunnel-session".to_string())
+            .stack_size(4 * 1024 * 1024)
+            .spawn(move || {
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    runtime().block_on(run_session_loop(
+                        host_clone,
+                        pairing,
+                        latitude,
+                        longitude,
+                        init_tx,
+                        cmd_rx,
+                    ));
+                }));
+            })
+        {
+            return json!({
+                "ok": false,
+                "code": "THREAD_SPAWN_FAILED",
+                "error": format!("Failed to spawn tunnel session thread: {err}"),
+            });
+        }
+
+        match runtime().block_on(async move { timeout(Duration::from_secs(18), init_rx).await }) {
+            Ok(Ok(Ok(mode))) => {
+                let mut guard = active_session().lock().unwrap_or_else(|e| e.into_inner());
+                *guard = Some(ActiveSession {
+                    host_ip: host,
+                    cmd_tx,
+                });
+                json!({
+                    "ok": true,
+                    "mode": mode,
+                    "code": "OK",
+                })
+            }
+            Ok(Ok(Err((code, err)))) => json!({
+                "ok": false,
+                "code": code,
+                "error": err,
+            }),
+            Ok(Err(_)) => json!({
+                "ok": false,
+                "code": "SESSION_ABORTED",
+                "error": "Tunnel background task terminated unexpectedly.",
+            }),
+            Err(_) => json!({
+                "ok": false,
+                "code": "TIMEOUT",
+                "error": "Timed out starting on-device location tunnel.",
+            }),
+        }
+    })
 }
 
 #[no_mangle]
 pub extern "C" fn layloc_tunnel_stop_and_clear() -> *mut c_char {
-    let taken = {
-        let mut guard = active_session().lock().unwrap_or_else(|e| e.into_inner());
-        guard.take()
-    };
-
-    if let Some(sess) = taken {
-        let res = runtime().block_on(async move {
-            let (reply_tx, reply_rx) = oneshot::channel();
-            if sess.cmd_tx.send(SessionCommand::Stop { reply: reply_tx }).await.is_err() {
-                return Ok(());
-            }
-            match timeout(Duration::from_secs(6), reply_rx).await {
-                Ok(Ok(inner)) => inner,
-                Ok(Err(_)) => Ok(()),
-                Err(_) => Err("Timed out clearing simulated location".to_string()),
-            }
-        });
-        return match res {
-            Ok(()) => to_c_json(json!({"ok": true, "code": "OK"})),
-            Err(err) => to_c_json(json!({"ok": false, "code": "STOP_FAILED", "error": err})),
+    ffi_json_guard(|| {
+        let taken = {
+            let mut guard = active_session().lock().unwrap_or_else(|e| e.into_inner());
+            guard.take()
         };
-    }
 
-    to_c_json(json!({"ok": true, "code": "OK"}))
+        if let Some(sess) = taken {
+            let res = runtime().block_on(async move {
+                let (reply_tx, reply_rx) = oneshot::channel();
+                if sess.cmd_tx.send(SessionCommand::Stop { reply: reply_tx }).await.is_err() {
+                    return Ok(());
+                }
+                match timeout(Duration::from_secs(6), reply_rx).await {
+                    Ok(Ok(inner)) => inner,
+                    Ok(Err(_)) => Ok(()),
+                    Err(_) => Err("Timed out clearing simulated location".to_string()),
+                }
+            });
+            return match res {
+                Ok(()) => json!({"ok": true, "code": "OK"}),
+                Err(err) => json!({"ok": false, "code": "STOP_FAILED", "error": err}),
+            };
+        }
+
+        json!({"ok": true, "code": "OK"})
+    })
 }
 
 #[no_mangle]
@@ -589,5 +627,55 @@ pub extern "C" fn layloc_tunnel_free_string(ptr: *mut c_char) {
         unsafe {
             let _ = CString::from_raw(ptr);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    unsafe fn take_c_json(ptr: *mut c_char) -> Value {
+        assert!(!ptr.is_null());
+        let text = CStr::from_ptr(ptr).to_str().expect("valid UTF-8 JSON").to_owned();
+        layloc_tunnel_free_string(ptr);
+        serde_json::from_str(&text).expect("valid JSON output")
+    }
+
+    #[test]
+    fn block_on_timeout_from_non_tokio_thread_does_not_panic() {
+        let handle = std::thread::spawn(|| {
+            let (_tx, rx) = oneshot::channel::<()>();
+            runtime().block_on(async move { timeout(Duration::from_millis(50), rx).await })
+        });
+        let result = handle.join().expect("thread should not panic");
+        assert!(result.is_err(), "expected Elapsed timeout error");
+    }
+
+    #[test]
+    fn ffi_json_guard_catches_panic_and_returns_error_json() {
+        let ptr = ffi_json_guard(|| panic!("synthetic test panic"));
+        let parsed = unsafe { take_c_json(ptr) };
+        assert_eq!(parsed["ok"], Value::Bool(false));
+        assert_eq!(parsed["code"], Value::String("NATIVE_PANIC".to_string()));
+        assert!(
+            parsed["error"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("synthetic test panic")
+        );
+    }
+
+    #[test]
+    fn validate_pairing_rejects_empty_and_invalid_bytes() {
+        let empty_ptr = layloc_tunnel_validate_pairing(std::ptr::null(), 0);
+        let empty_json = unsafe { take_c_json(empty_ptr) };
+        assert_eq!(empty_json["ok"], Value::Bool(false));
+        assert_eq!(empty_json["code"], Value::String("INVALID_PAIRING".to_string()));
+
+        let bogus = b"not-a-plist";
+        let bad_ptr = layloc_tunnel_validate_pairing(bogus.as_ptr(), bogus.len());
+        let bad_json = unsafe { take_c_json(bad_ptr) };
+        assert_eq!(bad_json["ok"], Value::Bool(false));
+        assert_eq!(bad_json["code"], Value::String("INVALID_PAIRING".to_string()));
     }
 }
